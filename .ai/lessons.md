@@ -20,6 +20,11 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 
 ## Matching and replies
 
+- The writer sometimes accepts the buyer's number when told to counter (the buyer's own amount passes the floor check). The guard now requires every price action's reply to state that price (2026-11-28).
+- gpt-5.4-mini slips single Devanagari words into romanized Nepali replies even when told not to; the guard rejects them and the retry is clean (+~2 s) (2026-11-28).
+- Buyers drop the "k" ("45 ma dinus"): `money::offer_for` reads bare numbers as thousands near the item's price (2026-11-28).
+- Jev with 13 buyer questions: ~0.6 s from the Sprite; one buyer turn end to end 4.5–6.8 s (2026-11-28).
+
 - Writer benchmark from the Sprite, Responses API with a strict JSON schema, mixed Nepali-English buyer: gpt-4.1-mini 1.6 s,
   gpt-5.4-mini 2.2 s, gpt-6.2-sol 3.0 s, gpt-5.5 3.4 s; all wrote usable replies and extracted the pickup time. Chosen:
   gpt-5.4-mini. Jev with 2 questions: 0.3 s (2026-11-28).

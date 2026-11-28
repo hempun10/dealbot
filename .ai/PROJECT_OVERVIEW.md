@@ -26,7 +26,7 @@ Tick an item when it works on the Sprite, not only locally.
 - [x] Step 1: Sprite service, public URL, Telegram webhook echo through the gateway
 - [x] Step 1b: `just seed` shop profile + tone examples
 - [ ] Step 2: seller listing (photos + text → fields + caption in one writer call), commands
-- [ ] Step 3: buyer pipeline (Jev → policy → writer → guard → send), decisions stored
+- [x] Step 3: buyer pipeline (Jev → policy → writer → guard → send), decisions stored; Jev-guided bargaining, mood and reply tone
 - [ ] Step 4: reservations, backup queue, soft sold reply, two-turn waitlist capture
 - [ ] Step 5: Pinecone waitlist + Jev confirmation + match messages
 - [ ] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button

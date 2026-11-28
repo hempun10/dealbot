@@ -12,7 +12,7 @@ The seller manages everything from a private Telegram chat with the agent. Buyer
 
 ## Hackathon rules it must meet
 
-- Runs on a Fly.io **Sprite**, uses at least one **Sprites connector** (we use TypeSafe AI, Anthropic, Pinecone and a
+- Runs on a Fly.io **Sprite**, uses at least one **Sprites connector** (we use TypeSafe AI, OpenAI, Pinecone and a
   Custom API connector for Telegram).
 - Built during Nov 23–29. Submission: code link, demo link, social post tagging @flydotio
   ([`marketing/hackathon/submission.md`](../marketing/hackathon/submission.md)).
@@ -22,11 +22,11 @@ The seller manages everything from a private Telegram chat with the agent. Buyer
 Tick an item when it works on the Sprite, not only locally.
 
 - [x] Workspace, SQLite + initial schema, health routes
-- [ ] Step 0: connectors added and tested in the Gateway Playground; latency benchmark (Jev + Claude < 5 s)
+- [x] Step 0: connectors tested from the Sprite (Telegram getMe, Jev 0.3 s, OpenAI gpt-5.4-mini 2.2 s)
 - [ ] Step 1: Sprite service, public URL, Telegram webhook echo through the gateway
 - [ ] Step 1b: `just seed` shop profile + tone examples
-- [ ] Step 2: seller listing (photos + text → fields + caption in one Claude call), commands
-- [ ] Step 3: buyer pipeline (Jev → policy → Claude → guard → send), decisions stored
+- [ ] Step 2: seller listing (photos + text → fields + caption in one writer call), commands
+- [ ] Step 3: buyer pipeline (Jev → policy → writer → guard → send), decisions stored
 - [ ] Step 4: reservations, backup queue, soft sold reply, two-turn waitlist capture
 - [ ] Step 5: Pinecone waitlist + Jev confirmation + match messages
 - [ ] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button
@@ -41,5 +41,5 @@ Telegram (buyers, seller)
     -> dealbot binary (Sprite service, port 8080)
       -> /webhook/telegram, /tick, /dashboard, /health/*
       -> SQLite file on the Sprite disk (WAL)
-      -> Sprites gateway -> TypeSafe (Jev), Anthropic (Claude), Pinecone, Telegram
+      -> Sprites gateway -> TypeSafe (Jev), OpenAI (writer), Pinecone, Telegram
 ```

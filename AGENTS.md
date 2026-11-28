@@ -23,19 +23,21 @@ in the same change.
 ## Decisions: Jev decides, Claude talks, code enforces
 
 - **Jev** (TypeSafe AI, `POST /v1/systemone`) answers every judgement about a buyer: Choice, Score and Noul questions,
-  all in one request. Do not ask Claude for a classification that a Jev question can answer (except in the documented
+  all in one request. Do not ask the writer model for a classification that a Jev question can answer (except in the documented
   fallback when Jev is unavailable).
 - Jev returns only choices, scores and probabilities. It **cannot extract** numbers or text. Offers come from
-  `dealbot::money::parse_offer_amount`; names, budgets and wants come from Claude's `extracted` output.
+  `dealbot::money::parse_offer_amount`; names, budgets and wants come from the writer's `extracted` output.
 - **The policy** (`crates/dealbot/src/policy.rs`) turns Jev's answers into one action. It is a pure function. Thresholds
   live in one constants block there. Every new rule gets a row in its table test.
-- **Claude** only writes the reply (and extracts fields). It never decides whether to reserve, sell or escalate.
+- **The writer model** only writes the reply (and extracts fields). It never decides whether to reserve, sell or escalate.
+  For the hackathon it is OpenAI `gpt-5.4-mini` through the OpenAI connector (no Anthropic key yet); Claude can replace
+  it later by swapping `providers/writer.rs`.
 
 ## Buyer safety rules
 
 These are product requirements, not style. A change that weakens one needs the user's explicit approval.
 
-1. Never send the floor price, internal notes or another item's code to Claude, and run the reply guard
+1. Never send the floor price, internal notes or another item's code to the writer model, and run the reply guard
    (`dealbot::guard`) on every outgoing reply.
 2. Answer only from stored item facts. Unknown fact → "let me check" + an `escalations` row for the seller.
 3. Only the seller publishes, releases or sells an item (`ItemStatus::can_move_to` with `Actor::Seller`).
@@ -49,10 +51,10 @@ These are product requirements, not style. A change that weakens one needs the u
   The gateway adds the credential. Never put an API key in code, the repo, `.env.example` or a Sprite env var.
   The only documented exception is the Telegram fallback in the technical design §5.4.
 - Base URLs come from `DEALBOT_*_BASE` variables. Do not send an `Authorization` header to the gateway.
-- There is no official Anthropic, TypeSafe or Pinecone SDK for Rust: use `reqwest` with serde types for the request and
+- There is no official TypeSafe, OpenAI or Pinecone SDK for Rust: use `reqwest` with serde types for the request and
   response shapes we use, and keep each provider in one file under `apps/server/src/providers/`.
-- Claude: model constant in `providers/claude.rs` (`claude-opus-5-5`, effort `low` for replies). Check `stop_reason` before
-  reading content.
+- Writer: model constant in `providers/writer.rs` (`gpt-5.4-mini`, Responses API `POST /v1/responses`, `reasoning.effort:
+  low`, strict `json_schema` output `{ reply, extracted }`). Check `status == "completed"` before reading the output.
 
 ## SQLite
 

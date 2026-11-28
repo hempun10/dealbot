@@ -9,7 +9,7 @@ Deadline: **Sun 29 Nov 2026, 11:59 PM PT** (Mon 30 Nov, 1:44 PM NPT). Fill the l
 | --- | --- |
 | Agent name | Dealbot |
 | What does your agent do? | A personal sales agent for thrift sellers: it answers buyer DMs from live stock, reserves phones so nothing is double-sold, says "sorry, it's sold" kindly, and messages waitlisted buyers the moment a similar phone arrives. Every decision is a Jev probability; when it isn't sure, it asks the seller. |
-| Sprites connectors | TypeSafe AI (Jev), Anthropic (Claude), Pinecone, Custom API (Telegram) |
+| Sprites connectors | TypeSafe AI (Jev), OpenAI, Pinecone, Custom API (Telegram) |
 | Link to your code | _TODO: GitHub URL_ |
 | Link to your demo | _TODO: video URL_ |
 | Link to your post | _TODO: X / LinkedIn URL tagging @flydotio_ |
@@ -22,7 +22,7 @@ Deadline: **Sun 29 Nov 2026, 11:59 PM PT** (Mon 30 Nov, 1:44 PM NPT). Fill the l
 > I sell thrift phones. 50 DMs a day, half about phones that already sold.
 > So I built Dealbot on @flydotio Sprites: it answers from live stock, reserves for serious buyers, says "sorry, it's
 > sold" nicely, and pings waitlisted buyers when a similar phone lands.
-> Jev decides, Claude talks, Pinecone matches. #Hacksgiving
+> Jev decides, GPT talks, Pinecone matches. #Hacksgiving
 > [video]
 
 **LinkedIn (longer):**
@@ -36,7 +36,7 @@ Deadline: **Sun 29 Nov 2026, 11:59 PM PT** (Mon 30 Nov, 1:44 PM NPT). Fill the l
 > • turns "sorry, it's sold" into a waitlist entry, and messages those buyers first when a similar phone arrives
 > • reads each buyer (researcher, bargainer, ready to buy) with TypeSafe's Jev, and asks me when it isn't sure
 >
-> Stack: Rust, SQLite, Sprites connectors for TypeSafe AI, Anthropic and Pinecone; no secrets on the machine.
+> Stack: Rust, SQLite, Sprites connectors for TypeSafe AI, OpenAI, Pinecone and Telegram; no secrets on the machine.
 > [video] @flydotio
 
 ## Demo video (~90 s)

@@ -9,7 +9,7 @@ This file is the map; the spec is the territory.
 | --- | --- | --- |
 | `crates/dealbot` | `item` (state machine), `money` (amount parser), `policy` (Jev answers → action), `guard` (reply check) | Axum, SQLx, Tokio, reqwest |
 | `crates/platform` | `Config` (`DEALBOT_*`), `database::open` (WAL, busy timeout, foreign keys, migrations), `migrations/` | Axum, provider clients |
-| `apps/server` | Router, routes, repositories (SQL), providers (Jev, Claude, Pinecone, Telegram), binary `dealbot` | — |
+| `apps/server` | Router, routes, repositories (SQL), providers (Jev, writer, Pinecone, Telegram), binary `dealbot` | — |
 
 `main.rs` is the startup boundary: read config, open the database (runs migrations), bind, serve, shut down on
 SIGTERM (the Sprite runtime stops services with it) or Ctrl-C.
@@ -19,7 +19,7 @@ SIGTERM (the Sprite runtime stops services with it) or Ctrl-C.
 ```text
 webhook → dedupe (processed_updates) → buyer + message rows → takeover? → resolve item
   → parse_offer_amount → Jev (all questions, one call) → policy (pure) → side effects (DB transaction)
-  → Claude { reply, extracted } → guard → persist extracted → Telegram send → decision row + SSE event
+  → writer { reply, extracted } → guard → persist extracted → Telegram send → decision row + SSE event
 ```
 
 No network call happens inside a database transaction. Scheduled work (hold expiry, follow-ups, digest) is rows with a
@@ -37,5 +37,5 @@ due time, processed by `POST /tick`, because the Sprite pauses when idle.
 - No provider credentials on the Sprite: the Sprites gateway attaches them (deny-by-default access policy, name prefix
   `dealbot`).
 - Public URL: Telegram secret header, tick bearer token, dashboard token. `/health/*` is open and reveals nothing.
-- Buyer text goes only into Jev `state` and Claude user turns. The floor price never reaches Claude; the guard checks
+- Buyer text goes only into Jev `state` and the writer's input. The floor price never reaches the writer; the guard checks
   every reply.

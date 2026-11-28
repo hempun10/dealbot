@@ -50,7 +50,7 @@
 | DB | **SQLite** via **sqlx** (runtime queries, embedded migrations) | WAL, busy timeout, foreign keys set in `SqliteConnectOptions` |
 | Serialization | **serde** / **serde_json**; **schemars** for Claude structured-output schemas | |
 | Decisions | **Jev** via `reqwest` to `POST /v1/systemone` (gateway) | No Rust SDK: small serde types for request/answers |
-| LLM | **Claude** via `reqwest` to `POST /v1/messages` (gateway), model `claude-opus-5-5` | No official Rust SDK; effort `low` for chat replies |
+| Writer (LLM) | **OpenAI `gpt-5.4-mini`** via `reqwest` to `POST /v1/responses` (OpenAI connector), strict `json_schema` output | Hackathon choice (no Anthropic key yet); Claude (§7.1) can replace it |
 | Vectors | **Pinecone** integrated-embedding index, model `multilingual-e5-large`, REST via `reqwest` | Handles mixed-language "wants" text |
 | Telegram | `reqwest` to the Bot API through the Custom API connector | **teloxide** if the token must live on the Sprite (§5.4) |
 | Dashboard | **askama** template + SSE, no frontend framework | Full state on load |
@@ -88,9 +88,10 @@ After that, `just deploy` (committed HEAD → build on the Sprite → restart �
 | Connector | Credential style | Upstream | Used for |
 |---|---|---|---|
 | **TypeSafe AI** | Bring your own key | `https://api.typesafe.ai` | `POST /v1/systemone` |
-| **Anthropic** | Bring your own key | `https://api.anthropic.com` | `POST /v1/messages` |
+| **OpenAI** | Bring your own key | `https://api.openai.com` | `POST /v1/responses` (writer) |
+| *(later)* Anthropic | Bring your own key | `https://api.anthropic.com` | `POST /v1/messages` |
 | **Pinecone** | Bring your own key | Pinecone API | index create / upsert / search |
-| **Custom API "telegram"** | Base URL `https://api.telegram.org`, token in URL path | Telegram Bot API | `sendMessage`, `sendPhoto`, `getFile`, `setWebhook` |
+| **Custom API "telegram"** | Base URL `https://api.telegram.org`, auth URL path, template `/bot{token}` | Telegram Bot API | `sendMessage`, `sendPhoto`, `getFile`, `setWebhook` |
 | *(P2)* Custom API "meta" | Base URL `https://graph.facebook.com`, token in query/header | Meta Graph API | Instagram DMs/posts |
 
 **Access policy** for each: *Name prefix* = `dealbot` (deny-by-default otherwise). Optionally restrict endpoints via the Connectors API (e.g. TypeSafe: `/v1/*` only).
@@ -163,7 +164,7 @@ callback_query                 → button actions (Send / Edit / Skip / Mark sol
 - Turn 2: if the flag is set and Jev's `states_wants ≥ 0.6` → action `save_waitlist_and_confirm`: Claude returns `extracted.wants_text` / `max_budget`, we upsert SQLite + Pinecone and confirm. The flag is cleared after this turn either way (so "no thanks" doesn't keep re-triggering it).
 
 ### 5.4 Telegram client
-Telegram's URL format is `https://api.telegram.org/bot<token>/<method>`. With the Custom API connector placing the token in the path, the Sprite calls `TELEGRAM_BASE/<method>`.
+Telegram's URL format is `https://api.telegram.org/bot<token>/<method>`. The Custom API connector supports this directly: base URL `https://api.telegram.org`, `auth_method: url_path`, `auth_url_path_template: /bot{token}`. The Sprite calls `DEALBOT_TELEGRAM_BASE/<method>`.
 **Fallback if the connector can't produce the `/bot<token>/` prefix:** keep the bot token as a Service env var and use **teloxide** directly (one secret on the Sprite, documented as a known deviation).
 
 ## 6. Jev (decisions)
@@ -262,7 +263,9 @@ Thresholds live in one `crates/dealbot/src/policy.rs` constants block (tune duri
 
 **Fallback without Jev:** same questions as a Claude structured-output call returning `{choice, confidence}` per question; policy code unchanged.
 
-## 7. Claude, Pinecone
+## 7. Writer model, Pinecone
+
+> **Hackathon build:** the writer is OpenAI `gpt-5.4-mini` (Responses API, `reasoning.effort: "low"`, `text.format` = strict `json_schema` for `{ reply, extracted }`), through the OpenAI connector. Measured from the Sprite: 2.2 s per reply; Jev 0.3 s. Everything below about prompts, the JSON brief, extraction and the guard applies unchanged; only the transport differs. The Claude settings are kept for when an Anthropic key is added.
 
 ### 7.1 Claude — writing replies
 - No official Rust SDK: `reqwest` + serde types for the Messages API request/response fields we use.

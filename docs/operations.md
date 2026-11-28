@@ -10,7 +10,7 @@ Dealbot reads configuration only from `DEALBOT_*` environment variables (on the 
 | `DEALBOT_LISTEN` | `127.0.0.1:3002` | used | Address to bind. On the Sprite: `0.0.0.0:8080` |
 | `DEALBOT_DATABASE_PATH` | `data/dealbot.sqlite` | used | SQLite file |
 | `DEALBOT_TYPESAFE_BASE` | — | step 3 | Gateway URL of the TypeSafe connector |
-| `DEALBOT_ANTHROPIC_BASE` | — | step 2 | Gateway URL of the Anthropic connector |
+| `DEALBOT_OPENAI_BASE` | — | step 2 | Gateway URL of the OpenAI connector (writer model) |
 | `DEALBOT_PINECONE_BASE` | — | step 5 | Gateway URL of the Pinecone connector (index host, see the spec §7.3) |
 | `DEALBOT_TELEGRAM_BASE` | — | step 1 | Gateway URL of the Telegram Custom API connector |
 | `DEALBOT_SELLER_TELEGRAM_ID` | — | step 1 | Seller's numeric Telegram user id |
@@ -24,9 +24,9 @@ Dealbot reads configuration only from `DEALBOT_*` environment variables (on the 
 | Connector | Credential | Access policy |
 | --- | --- | --- |
 | TypeSafe AI | Your TypeSafe API key | Name prefix `dealbot` |
-| Anthropic | Your Anthropic API key | Name prefix `dealbot` |
+| OpenAI | Your OpenAI API key (writer model `gpt-5.4-mini`; Anthropic can replace it later) | Name prefix `dealbot` |
 | Pinecone | Your Pinecone API key | Name prefix `dealbot` |
-| Custom API "telegram" | Base URL `https://api.telegram.org`, bot token in the URL path | Name prefix `dealbot` |
+| Custom API "telegram" | Base URL `https://api.telegram.org`, auth method URL path, template `/bot{token}` | Name prefix `dealbot` |
 
 Test each one in the connector's **Gateway Playground** before writing code against it. Copy the gateway URL from the
 connector page into the matching `DEALBOT_*_BASE` variable.

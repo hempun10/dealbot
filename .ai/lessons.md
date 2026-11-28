@@ -20,12 +20,20 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 
 ## Matching and replies
 
+- Writer benchmark from the Sprite, Responses API with a strict JSON schema, mixed Nepali-English buyer: gpt-4.1-mini 1.6 s,
+  gpt-5.4-mini 2.2 s, gpt-6.2-sol 3.0 s, gpt-5.5 3.4 s; all wrote usable replies and extracted the pickup time. Chosen:
+  gpt-5.4-mini. Jev with 2 questions: 0.3 s (2026-11-28).
+
 - `multilingual-e5-large` puts most similarity scores in a narrow high band; a fixed cut-off like 0.80 drops good matches
   for short mixed-language text. Take Pinecone's top 10 and let a Jev Noul decide (2026-11-28).
 - A reply guard that rejects "any number not in the facts" blocks "5pm" and "iPhone 13". Check only money-like amounts
   (`dealbot::money::amounts`) and foreign item codes (2026-11-28).
 
 ## Telegram
+
+- There is no Telegram connector: use a Custom API connector with base URL `https://api.telegram.org`, `auth_method: url_path` and `auth_url_path_template: /bot{token}`. Never put the token in the base URL: that field is returned in plain text by the Sprites API (2026-11-28).
+- `sprite exec --stdin` with a body from a script is fragile; upload request bodies with `sprite exec --file local:/tmp/x.json` and `curl -d @/tmp/x.json` (2026-11-28).
+- A connector with an empty access policy answers 403 "no access policy configured"; Telegram answering `404 Not Found` means the URL is not `/bot<token>/<method>` (2026-11-28).
 
 - Telegram retries webhooks on errors and retries can arrive out of order: dedupe on every `update_id`, not a "last seen"
   number (2026-11-28).

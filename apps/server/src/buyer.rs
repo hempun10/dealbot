@@ -486,15 +486,35 @@ pub async fn handle(
     }
     if action == Action::SaveWaitlist {
         let wants = said("wants_text").unwrap_or_else(|| text.to_owned());
-        let budget = extracted.as_ref().and_then(|e| e["max_budget"].as_i64());
-        let waitlist_id: i64 = sqlx::query_scalar(
-            "INSERT INTO waitlist (buyer_id, wants_text, max_budget) VALUES (?, ?, ?) RETURNING id",
-        )
-        .bind(buyer_id)
-        .bind(&wants)
-        .bind(budget)
-        .fetch_one(db)
-        .await?;
+        // One active entry per buyer: a later message refines it.
+        let existing: Option<(i64, Option<i64>)> =
+            sqlx::query_as("SELECT id, max_budget FROM waitlist WHERE buyer_id = ? AND active = 1 ORDER BY id DESC LIMIT 1")
+                .bind(buyer_id)
+                .fetch_optional(db)
+                .await?;
+        let budget = extracted
+            .as_ref()
+            .and_then(|e| e["max_budget"].as_i64())
+            .or(existing.and_then(|(_, budget)| budget));
+        let waitlist_id: i64 = match existing {
+            Some((id, _)) => {
+                sqlx::query("UPDATE waitlist SET wants_text = ?, max_budget = ? WHERE id = ?")
+                    .bind(&wants)
+                    .bind(budget)
+                    .bind(id)
+                    .execute(db)
+                    .await?;
+                id
+            }
+            None => {
+                sqlx::query_scalar("INSERT INTO waitlist (buyer_id, wants_text, max_budget) VALUES (?, ?, ?) RETURNING id")
+                    .bind(buyer_id)
+                    .bind(&wants)
+                    .bind(budget)
+                    .fetch_one(db)
+                    .await?
+            }
+        };
         if let Err(error) =
             crate::waitlist::index_entry(state, waitlist_id, buyer_id, &wants, budget).await
         {

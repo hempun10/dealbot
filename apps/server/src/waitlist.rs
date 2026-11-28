@@ -119,7 +119,9 @@ pub async fn match_new_item(
         .iter()
         .map(|c| {
             let instructions = format!(
-                "Would the buyer of waitlist entry {} want this phone at its asking price?",
+                "Would the buyer of waitlist entry {} likely be interested in this phone? The same model or a better one \
+                 (newer, Pro, more storage) within their budget counts as interested; a different brand or a clearly lower \
+                 model does not.",
                 key(c)
             );
             (

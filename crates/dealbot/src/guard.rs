@@ -12,6 +12,10 @@ pub fn check_reply(
     buyer_text: &str,
     codes: &[String],
 ) -> Result<(), String> {
+    let devanagari = |text: &str| text.chars().any(|c| ('\u{0900}'..='\u{097F}').contains(&c));
+    if devanagari(reply) && !devanagari(buyer_text) {
+        return Err("it uses Devanagari letters but the buyer writes in Latin letters".into());
+    }
     let buyer = money::amounts(buyer_text);
     for amount in money::amounts(reply) {
         if Some(amount) == floor && !buyer.contains(&amount) {
@@ -56,6 +60,8 @@ mod tests {
             ("#P001 ho yo", "", true),
             ("#P002 pani cha", "", false),
             ("P002 herna", "", false),
+            ("तपाईँको budget kati ho?", "45 ma dinus", false),
+            ("तपाईँको budget?", "तपाईँ", true),
         ] {
             assert_eq!(
                 check_reply(reply, floor, &allowed, buyer, &["P001".into()]).is_ok(),

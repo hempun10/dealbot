@@ -82,6 +82,49 @@ fn is_unit(word: &str) -> bool {
     )
 }
 
+/// The buyer's offer for an item priced `price`. Besides full amounts, a bare "45" or "49.5" counts
+/// as thousands when that lands near the price (buyers drop the "k"), unless the number is in the
+/// model name ("iPhone 13") or has a unit after it ("5 baje", "128 GB").
+pub fn offer_for(text: &str, price: i64, model: &str) -> Option<i64> {
+    if let Some(amount) = parse_offer_amount(text) {
+        return Some(amount);
+    }
+    const UNITS: &[&str] = &[
+        "gb", "tb", "mb", "mah", "mp", "hz", "w", "baje", "pm", "am", "hour", "hours", "ghanta",
+        "din", "days", "month", "months", "mahina", "year", "years", "barsa", "ota", "wata",
+    ];
+    let model = model.to_lowercase();
+    let in_model: Vec<&str> = model
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|n| !n.is_empty())
+        .collect();
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower
+        .split_whitespace()
+        .map(|word| {
+            word.trim_matches(|c: char| "?!,;:".contains(c))
+                .trim_end_matches('.')
+        })
+        .collect();
+    let range = (price as f64 * 0.3)..=(price as f64 * 1.2);
+    words
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| {
+            let next = words.get(i + 1).copied().unwrap_or_default();
+            word.len() <= 5
+                && word.starts_with(|c: char| c.is_ascii_digit())
+                && word.chars().all(|c| c.is_ascii_digit() || c == '.')
+                && !in_model.contains(word)
+                && !UNITS.contains(&next)
+        })
+        .filter_map(|(_, word)| word.parse::<f64>().ok())
+        .map(|thousands| (thousands * 1000.0).round())
+        .filter(|amount| range.contains(amount))
+        .map(|amount| amount as i64)
+        .next_back()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,5 +153,22 @@ mod tests {
         assert_eq!(parse_offer_amount("5000mAh battery"), None);
         assert_eq!(parse_offer_amount("in 3 hours"), None);
         assert_eq!(parse_offer_amount("#P042"), None);
+    }
+
+    #[test]
+    fn offers_without_the_k() {
+        for (text, price, expected) in [
+            ("45 ma dinus na", 52_000, Some(45_000)),
+            ("49.5 ma milcha?", 52_000, Some(49_500)),
+            ("dinus na 47", 52_000, Some(47_000)),
+            ("48k final", 52_000, Some(48_000)),
+            ("iphone 13 ko kati?", 52_000, None),
+            ("5 baje aauchu", 52_000, None),
+            ("89% battery cha?", 80_000, None),
+            ("2 ota cha?", 52_000, None),
+            ("128 gb ho?", 150_000, None),
+        ] {
+            assert_eq!(offer_for(text, price, "iPhone 13"), expected, "{text}");
+        }
     }
 }

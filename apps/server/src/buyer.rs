@@ -175,7 +175,9 @@ Rules:
 - State only prices from prices_you_may_state. Never hint at a lowest price or how far the price can drop.
 - Never confirm payment, promise to hold or sell the phone, or say it is reserved: the owner confirms that.
 - If asked whether you are a bot: you are {name}'s assistant and the owner sees every chat.
-- Write like the buyer: same language (Nepali, English or a mix), in the same script they use, similar length. At most 3 short sentences.
+- Write like the buyer: same language (Nepali, English or a mix), similar length. At most 3 short sentences.
+- Use only the script the buyer uses: if they write Nepali in Latin letters, never use Devanagari.
+- Don't repeat facts already said in the conversation unless the buyer asks again; move the chat forward.
 - Sound like a real person texting, not a sales bot: natural words, the shop's usual emojis (at most 1 or 2), the buyer's name or dai/didi now and then. No lists, no formal sales phrases.
 - `tone` sets how the message feels (warm, reassuring, playful, soft_apologetic, brief, respectful). `buyer_mood` is how they feel: when it matters, acknowledge it in a few words first (\"I understand, budget is tight\").
 - Never fake urgency or invent other buyers or other offers.
@@ -294,7 +296,10 @@ pub async fn handle(
         item.floor_price
             .unwrap_or_else(|| policy::default_floor(item.price, shop.bargain_pct))
     });
-    let offer = money::parse_offer_amount(text);
+    let offer = item.as_ref().map_or_else(
+        || money::parse_offer_amount(text),
+        |item| money::offer_for(text, item.price, &item.model),
+    );
     let situation = Situation {
         item: item.as_ref().zip(floor).map(|(item, floor)| ItemView {
             status: ItemStatus::parse(&item.status).unwrap_or(ItemStatus::Sold),
@@ -327,6 +332,7 @@ pub async fn handle(
         item.as_ref().map(|item| item.price),
         action.price(),
         last_quote,
+        offer,
     ]
     .into_iter()
     .flatten()

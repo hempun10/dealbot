@@ -203,7 +203,7 @@ Actions:
 - item_free_again: the phone they asked about is available again and they are first in line; ask if they still want it at `price`.
 - ask_seller: say you will check that detail with the owner and reply soon.
 - hand_to_seller: say the owner will reply personally soon.
-- ask_which_item: ask which phone they mean; available_items lists what is on sale.
+- ask_which_item: ask which phone they mean; available_items lists what is on sale. If it is empty, say nothing is in stock right now and ask which phone and budget they want, so you can message them first when one comes in.
 - offer_backup_queue: someone is checking this phone out right now; offer to put them first in line if it frees up.
 - offer_waitlist: it is sold; apologise softly; ask their budget and storage so you can message them first when a similar one comes in.
 - save_waitlist: confirm they are on the list, without apologising again.
@@ -299,10 +299,11 @@ pub async fn handle(
         .fetch_one(db)
         .await?;
     let conversation = conversation(db, buyer_id).await?;
-    let (last_quote, counters, waitlist_offered): (Option<i64>, i64, bool) = sqlx::query_as(
+    let (last_quote, counters, waitlist_offered, on_sale): (Option<i64>, i64, bool, bool) = sqlx::query_as(
         "SELECT (SELECT price_quoted FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND price_quoted IS NOT NULL ORDER BY id DESC LIMIT 1),
                 (SELECT COUNT(*) FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND action = 'counter_offer'),
-                EXISTS (SELECT 1 FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND action = 'offer_waitlist')",
+                EXISTS (SELECT 1 FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND action = 'offer_waitlist'),
+                EXISTS (SELECT 1 FROM items WHERE status = 'available')",
     )
     .bind(buyer_id)
     .bind(item_id)
@@ -347,6 +348,7 @@ pub async fn handle(
         counters: counters as u32,
         awaiting_waitlist: awaiting.is_some(),
         waitlist_offered,
+        on_sale,
     };
     let mut action = policy::decide(&answers, &situation);
 

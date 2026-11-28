@@ -58,6 +58,8 @@ pub struct Situation {
     pub awaiting_waitlist: bool,
     /// The shop already offered this buyer the waitlist for this item (never repeat the "sorry").
     pub waitlist_offered: bool,
+    /// Some phone is available right now.
+    pub on_sale: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,7 +124,12 @@ pub fn decide(a: &Answers, s: &Situation) -> Action {
         return Action::SaveWaitlist;
     }
     let Some(item) = &s.item else {
-        return Action::AskWhichItem;
+        // Nothing in stock and they say what they want: straight onto the waitlist.
+        return if !s.on_sale && a.states_wants >= YES {
+            Action::SaveWaitlist
+        } else {
+            Action::AskWhichItem
+        };
     };
     match item.status {
         ItemStatus::Sold if s.waitlist_offered => return Action::Answer,
@@ -232,6 +239,7 @@ mod tests {
             counters,
             awaiting_waitlist: false,
             waitlist_offered: false,
+            on_sale: true,
         };
         decide(
             &Answers {
@@ -442,6 +450,27 @@ mod tests {
                 "no item",
                 ask("answer_question"),
                 Situation::default(),
+                AskWhichItem,
+            ),
+            (
+                "nothing in stock, says what they want",
+                Answers {
+                    states_wants: 0.8,
+                    ..neutral()
+                },
+                Situation::default(),
+                SaveWaitlist,
+            ),
+            (
+                "phones on sale, says what they want",
+                Answers {
+                    states_wants: 0.8,
+                    ..neutral()
+                },
+                Situation {
+                    on_sale: true,
+                    ..Default::default()
+                },
                 AskWhichItem,
             ),
             (

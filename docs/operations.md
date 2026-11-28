@@ -25,7 +25,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | Connector | Credential | Access policy |
 | --- | --- | --- |
 | TypeSafe AI | Your TypeSafe API key | Name prefix `dealbot` |
-| OpenAI | Your OpenAI API key (writer model `gpt-5.4-mini`; Anthropic can replace it later) | Name prefix `dealbot` |
+| OpenAI | Your OpenAI API key (writer model `gpt-4.1-mini`; Anthropic can replace it later) | Name prefix `dealbot` |
 | Pinecone | Your Pinecone API key | Name prefix `dealbot` |
 | Custom API "telegram" | Base URL `https://api.telegram.org`, auth method URL path, template `/bot{token}` | Name prefix `dealbot` |
 

@@ -48,6 +48,8 @@ pub struct Situation {
     pub last_quote: Option<i64>,
     pub counters: u32,
     pub awaiting_waitlist: bool,
+    /// The shop already offered this buyer the waitlist for this item (never repeat the "sorry").
+    pub waitlist_offered: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +117,7 @@ pub fn decide(a: &Answers, s: &Situation) -> Action {
         return Action::AskWhichItem;
     };
     match item.status {
+        ItemStatus::Sold if s.waitlist_offered => return Action::Answer,
         ItemStatus::Sold => return Action::OfferWaitlist,
         ItemStatus::Reserved if !item.reserved_by_buyer => return Action::OfferBackupQueue,
         ItemStatus::Draft => return Action::AskWhichItem,
@@ -212,6 +215,7 @@ mod tests {
             last_quote,
             counters,
             awaiting_waitlist: false,
+            waitlist_offered: false,
         };
         decide(
             &Answers {
@@ -418,6 +422,27 @@ mod tests {
                 ask("answer_question"),
                 with(ItemStatus::Sold),
                 OfferWaitlist,
+            ),
+            (
+                "sold, waitlist already offered",
+                ask("answer_question"),
+                Situation {
+                    waitlist_offered: true,
+                    ..with(ItemStatus::Sold)
+                },
+                Answer,
+            ),
+            (
+                "held by this buyer",
+                ask("reserve_and_alert"),
+                Situation {
+                    item: Some(ItemView {
+                        reserved_by_buyer: true,
+                        ..item(ItemStatus::Reserved)
+                    }),
+                    ..Default::default()
+                },
+                Reserve { price: 52_000 },
             ),
             (
                 "reserved by someone else",

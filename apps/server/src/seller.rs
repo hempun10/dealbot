@@ -99,11 +99,21 @@ pub async fn handle(
         },
         Command::List => list(db).await?,
         Command::Sold(code) => match transition(db, &code, ItemStatus::Sold).await? {
-            Ok(()) => format!("#{code} marked sold ✅"),
+            Ok(item_id) => match crate::buyer::item_sold(state, telegram, item_id).await? {
+                0 => format!("#{code} marked sold ✅"),
+                told => format!(
+                    "#{code} marked sold ✅ {told} waiting buyer(s) get a soft sorry and the waitlist offer (after quiet hours if it is late)."
+                ),
+            },
             Err(problem) => problem,
         },
         Command::Release(code) => match transition(db, &code, ItemStatus::Available).await? {
-            Ok(()) => format!("#{code} is available again."),
+            Ok(item_id) => match crate::buyer::item_released(state, telegram, item_id).await? {
+                Some(name) => format!(
+                    "#{code} is available again. {name} is first in line and gets a message (after quiet hours if it is late)."
+                ),
+                None => format!("#{code} is available again."),
+            },
             Err(problem) => problem,
         },
         Command::Price(code, amount) => price(db, &code, amount).await?,
@@ -217,7 +227,7 @@ async fn post(db: &SqlitePool) -> anyhow::Result<String> {
         return Ok("There is no draft. Send a phone to list first.".to_owned());
     };
     Ok(match transition(db, &code, ItemStatus::Available).await? {
-        Ok(()) => format!(
+        Ok(_) => format!(
             "#{code} is live ✅ Buyers can ask about it now.\n\nCaption for your posts:\n#{code} {caption}"
         ),
         Err(problem) => problem,
@@ -263,13 +273,13 @@ async fn price(db: &SqlitePool, code: &str, amount: i64) -> anyhow::Result<Strin
     })
 }
 
-/// Seller-driven status change. The outer error is a database failure; the inner one is a
+/// Seller-driven status change; returns the item id. The outer error is a database failure; the inner one is a
 /// message for the seller (unknown code, move not allowed, someone changed it first).
 async fn transition(
     db: &SqlitePool,
     code: &str,
     to: ItemStatus,
-) -> anyhow::Result<Result<(), String>> {
+) -> anyhow::Result<Result<i64, String>> {
     let row: Option<(i64, String)> = sqlx::query_as("SELECT id, status FROM items WHERE code = ?")
         .bind(code)
         .fetch_optional(db)
@@ -301,6 +311,6 @@ async fn transition(
         0 => Err(format!(
             "#{code} changed just now. Send \"list\" and try again."
         )),
-        _ => Ok(()),
+        _ => Ok(id),
     })
 }

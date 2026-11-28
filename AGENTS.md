@@ -30,7 +30,7 @@ in the same change.
 - **The policy** (`crates/dealbot/src/policy.rs`) turns Jev's answers into one action. It is a pure function. Thresholds
   live in one constants block there. Every new rule gets a row in its table test.
 - **The writer model** only writes the reply (and extracts fields). It never decides whether to reserve, sell or escalate.
-  For the hackathon it is OpenAI `gpt-5.4-mini` through the OpenAI connector (no Anthropic key yet); Claude can replace
+  For the hackathon it is OpenAI `gpt-4.1-mini` through the OpenAI connector (no Anthropic key yet); Claude can replace
   it later by swapping `providers/writer.rs`.
 
 ## Buyer safety rules
@@ -53,8 +53,7 @@ These are product requirements, not style. A change that weakens one needs the u
 - Base URLs come from `DEALBOT_*_BASE` variables. Do not send an `Authorization` header to the gateway.
 - There is no official TypeSafe, OpenAI or Pinecone SDK for Rust: use `reqwest` with serde types for the request and
   response shapes we use, and keep each provider in one file under `apps/server/src/providers/`.
-- Writer: model constant in `providers/writer.rs` (`gpt-5.4-mini`, Responses API `POST /v1/responses`, `reasoning.effort:
-  low`, strict `json_schema` output `{ reply, extracted }`). Check `status == "completed"` before reading the output.
+- Writer: model constant in `providers/writer.rs` (`gpt-4.1-mini`, Responses API `POST /v1/responses`, `reasoning.effort: low` only for gpt-5 models, strict `json_schema` output `{ reply, extracted }`). Check `status == "completed"` before reading the output.
 
 ## SQLite
 

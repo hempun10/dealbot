@@ -1,4 +1,4 @@
-//! The writer model: OpenAI `gpt-5.4-mini` through the OpenAI connector, Responses API with strict
+//! The writer model: OpenAI `gpt-4.1-mini` through the OpenAI connector, Responses API with strict
 //! JSON Schema output. It writes text and extracts fields; it never decides what to do.
 
 use std::time::Duration;
@@ -7,7 +7,8 @@ use anyhow::{Context, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-pub const MODEL: &str = "gpt-5.4-mini";
+/// gpt-4.1-mini: 1.6 s per reply from the Sprite (gpt-5.4-mini: 2.2 s plus slower retries).
+pub const MODEL: &str = "gpt-4.1-mini";
 
 #[derive(Clone)]
 pub struct Writer {
@@ -58,13 +59,16 @@ impl Writer {
         name: &str,
         schema: Value,
     ) -> anyhow::Result<T> {
-        let body = json!({
+        let mut body = json!({
             "model": MODEL,
-            "reasoning": { "effort": "low" },
             "instructions": instructions,
             "input": input,
             "text": { "format": { "type": "json_schema", "name": name, "strict": true, "schema": schema } },
         });
+        // Only reasoning models accept this (gpt-4.1 answers 400).
+        if MODEL.starts_with("gpt-5") {
+            body["reasoning"] = json!({ "effort": "low" });
+        }
         let response = self
             .http
             .post(format!("{}/v1/responses", self.base))

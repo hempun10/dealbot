@@ -4,6 +4,8 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 
 ## Sprites
 
+- Scheduled work runs on `POST /tick`, on the seller's `tick` command and after every webhook; each row is claimed with a guarded UPDATE before it is acted on, so overlapping runs never double-send (2026-11-28).
+
 - A Sprite pauses ~30 s after the last request; a cold wake restarts processes. In-process timers and background loops
   silently stop. Scheduled work lives in the database and runs in `/tick` (2026-11-28).
 - An open browser tab with an SSE stream keeps the Sprite awake (open TCP connection = activity). Good for the demo,

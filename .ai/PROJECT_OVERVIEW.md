@@ -29,7 +29,7 @@ Tick an item when it works on the Sprite, not only locally.
 - [x] Step 3: buyer pipeline (Jev → policy → writer → guard → send), decisions stored; Jev-guided bargaining, mood and reply tone
 - [x] Step 4: reservations, backup queue, soft sold reply, two-turn waitlist capture
 - [x] Step 5: Pinecone waitlist + Jev confirmation + match messages
-- [ ] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button
+- [x] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button
 - [ ] Step 7: dashboard (full state on load + SSE, probability bars, match scores)
 - [ ] Step 8: checkpoint, demo video, social post, form
 

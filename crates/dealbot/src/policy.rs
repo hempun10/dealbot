@@ -12,6 +12,8 @@ pub const STEP: i64 = 500;
 pub const MAX_COUNTERS: u32 = 2;
 /// A Noul answer at or above this counts as yes.
 pub const YES: f64 = 0.6;
+/// Jev intent score (0 to 4) at which an agreed buyer gets a hold.
+pub const READY: f64 = 3.5;
 /// Offers below this share of the asking price get no concession.
 pub const LOWBALL_SHARE: f64 = 0.7;
 
@@ -130,7 +132,15 @@ pub fn decide(a: &Answers, s: &Situation) -> Action {
         .last_quote
         .map_or(item.price, |quote| quote.min(item.price));
     if s.offer.is_some() || a.next_action == "negotiate" {
-        return bargain(a, item, s.offer, ask, s.counters);
+        return match bargain(a, item, s.offer, ask, s.counters) {
+            // Agreed and ready to come: hold it at the agreed price.
+            Action::Accept { price }
+                if a.next_action == "reserve_and_alert" || a.intent >= READY =>
+            {
+                Action::Reserve { price }
+            }
+            action => action,
+        };
     }
     match a.next_action.as_str() {
         "reserve_and_alert" => Action::Reserve { price: ask },
@@ -317,6 +327,17 @@ mod tests {
                 2,
                 neutral(),
                 HoldPrice { price: 49_500 },
+            ),
+            (
+                "agreed and ready to come",
+                Some(49_000),
+                Some(49_500),
+                1,
+                Answers {
+                    intent: 3.8,
+                    ..neutral()
+                },
+                Reserve { price: 49_000 },
             ),
             (
                 "gap within one step",

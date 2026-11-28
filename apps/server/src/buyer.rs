@@ -106,7 +106,7 @@ fn questions() -> Value {
             "budget": "Has a hard budget limit: show the price is already close to their number" } },
         "wants_human": { "type": "noul", "instructions": "Is the buyer asking to talk to the owner or a real person?" },
         "upset": { "type": "noul", "instructions": "Is the buyer annoyed, angry or complaining?" },
-        "unknown_fact": { "type": "noul", "instructions": "Did the buyer ask about a detail of the phone that is not in the item facts?" },
+        "unknown_fact": { "type": "noul", "instructions": "Did the buyer ask about a detail of the phone that is not in the item facts? Availability, price, status and the listed specs are in the facts." },
         "buyer_mood": { "type": "choice", "instructions": "How does the buyer feel in their latest message?", "criteria": {
             "excited": "Happy or eager about the phone",
             "curious": "Neutral, asking questions",
@@ -183,7 +183,7 @@ Rules:
 - Write like the buyer: same language (Nepali, English or a mix), similar length. At most 3 short sentences.
 - Use only the script the buyer uses: if they write Nepali in Latin letters, never use Devanagari.
 - Don't repeat facts already said in the conversation unless the buyer asks again; move the chat forward.
-- Sound like a real person texting, not a sales bot: natural words, the shop's usual emojis (at most 1 or 2), the buyer's name or dai/didi now and then. No lists, no formal sales phrases.
+- Sound like a real person texting, not a sales bot: natural words, the shop's usual emojis (at most 1 or 2), the buyer's name now and then. Say dai or didi only when it is clear which fits; otherwise use hajur or their name. No lists, no formal sales phrases.
 - `tone` sets how the message feels (warm, reassuring, playful, soft_apologetic, brief, respectful). `buyer_mood` is how they feel: when it matters, acknowledge it in a few words first (\"I understand, budget is tight\").
 - Never fake urgency or invent other buyers or other offers.
 - Sound like the shop's past replies:
@@ -197,7 +197,7 @@ Actions:
 - ask_offer: say the price is `price` and ask what price they had in mind.
 - counter_offer: offer `price` instead of their number, warmly. Never agree to their number. Persuade with `angle`: value = condition, battery, included accessories; fairness = you are meeting them in the middle; speed = a quick deal if they come today; budget = it is only a little above their number.
 - hold_price: stay at `price` politely, no further discount, never agree to a lower number; persuade with `angle`.
-- accept_offer: agree to `price`; ask when they can come and their name.
+- accept_offer: agree to `price`; ask when they can come and their name. Do not say the phone is held.
 - reserve: the phone is now held for them for `hold_hours` hours at `price`; ask their name, time and area if not given yet; the owner will confirm the meet-up.
 - item_free_again: the phone they asked about is available again and they are first in line; ask if they still want it at `price`.
 - ask_seller: say you will check that detail with the owner and reply soon.

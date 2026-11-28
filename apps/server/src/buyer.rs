@@ -1,0 +1,546 @@
+//! Buyer pipeline: store the message → Jev reads the buyer → the policy picks one action →
+//! the writer phrases it → the guard checks it → send → record the decision and alert the seller.
+
+use dealbot::{
+    command::item_code,
+    guard,
+    item::ItemStatus,
+    money,
+    policy::{self, Action, Answers, ItemView, Situation},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::SqlitePool;
+
+use crate::{
+    AppState,
+    providers::writer::Writer,
+    telegram::{Message, Telegram},
+};
+
+const FALLBACK: &str = "Let me check with the owner and get back to you 🙏";
+
+macro_rules! select_item {
+    ($rest:literal) => {
+        concat!(
+            "SELECT id, code, model, brand, storage, battery, condition, defects, price, floor_price, status, reserved_by, extra_facts FROM items ",
+            $rest
+        )
+    };
+}
+
+#[derive(sqlx::FromRow)]
+struct Item {
+    id: i64,
+    code: String,
+    model: String,
+    brand: Option<String>,
+    storage: Option<String>,
+    battery: Option<String>,
+    condition: Option<String>,
+    defects: String,
+    price: i64,
+    floor_price: Option<i64>,
+    status: String,
+    reserved_by: Option<i64>,
+    extra_facts: String,
+}
+
+impl Item {
+    /// What buyers, Jev and the writer may know. No floor price.
+    fn public_facts(&self) -> Value {
+        json!({
+            "code": self.code, "model": self.model, "brand": self.brand, "storage": self.storage,
+            "battery_health": self.battery, "condition": self.condition,
+            "defects": serde_json::from_str::<Value>(&self.defects).unwrap_or_default(),
+            "asking_price": self.price, "status": self.status,
+            "more": serde_json::from_str::<Value>(&self.extra_facts).unwrap_or_default(),
+        })
+    }
+}
+
+#[derive(sqlx::FromRow, Default)]
+struct Shop {
+    name: String,
+    location: Option<String>,
+    payment: Option<String>,
+    warranty: Option<String>,
+    tone_examples: String,
+    bargain_pct: f64,
+}
+
+#[derive(Deserialize)]
+struct Written {
+    reply: String,
+    extracted: Value,
+}
+
+fn questions() -> Value {
+    json!({
+        "buyer_type": { "type": "choice", "instructions": "Which kind of buyer is this, based on the whole conversation?", "criteria": {
+            "ready_buyer": "Talks about meeting, paying, picking up or a specific time",
+            "researcher": "Asks about condition, battery, authenticity, compares options",
+            "bargainer": "Mostly pushes for a lower price",
+            "window_shopper": "Vague or one-off questions, no follow-through" } },
+        "intent": { "type": "score", "instructions": "How likely is this buyer to buy this item soon?",
+            "criteria": ["Just browsing", "Curious", "Interested", "Serious, comparing", "Ready to pay today"] },
+        "next_action": { "type": "choice", "instructions": "What should the shop do next with this buyer, based on their latest message?", "criteria": {
+            "answer_question": "Buyer asked something answerable from the item facts",
+            "send_proof": "Buyer doubts condition, battery or authenticity",
+            "negotiate": "Buyer asks for a lower price or makes an offer",
+            "reserve_and_alert": "Buyer is ready to buy: talks about location, payment or a time to come",
+            "hand_to_seller": "Unclear, sensitive, or needs the owner" } },
+        "walk_away": { "type": "score", "instructions": "If the shop does not lower the price any further, how likely is this buyer to walk away?",
+            "criteria": ["Will surely pay the current price", "Probably stays", "Could go either way", "Probably leaves", "Will surely leave"] },
+        "final_offer": { "type": "noul", "instructions": "In their latest message, does the buyer say this is their final, last or best offer?" },
+        "lowballing": { "type": "noul", "instructions": "Is the buyer offering far below the asking price, or repeating very low offers?" },
+        "bargain_angle": { "type": "choice", "instructions": "Which argument would best convince this buyer to accept a slightly higher price?", "criteria": {
+            "value": "Cares about condition and quality: stress battery health, condition, included accessories",
+            "fairness": "Wants to feel they got a deal: meet them in the middle",
+            "speed": "Wants it soon: a quick deal if they come today",
+            "budget": "Has a hard budget limit: show the price is already close to their number" } },
+        "wants_human": { "type": "noul", "instructions": "Is the buyer asking to talk to the owner or a real person?" },
+        "upset": { "type": "noul", "instructions": "Is the buyer annoyed, angry or complaining?" },
+        "unknown_fact": { "type": "noul", "instructions": "Did the buyer ask about a detail of the phone that is not in the item facts?" },
+        "buyer_mood": { "type": "choice", "instructions": "How does the buyer feel in their latest message?", "criteria": {
+            "excited": "Happy or eager about the phone",
+            "curious": "Neutral, asking questions",
+            "doubtful": "Unsure or worried about condition, price or trust",
+            "frustrated": "Annoyed, impatient or disappointed",
+            "in_a_hurry": "Wants things fast, very short messages",
+            "casual": "Joking, friendly small talk" } },
+        "reply_tone": { "type": "choice", "instructions": "How should the shop's next reply feel to this buyer?", "criteria": {
+            "warm": "Friendly, upbeat, like a helpful shopkeeper",
+            "reassuring": "Calm, patient and confidence-building for an unsure or worried buyer",
+            "playful": "Light and fun, a little banter, for a joking or very casual buyer",
+            "soft_apologetic": "Gentle and sorry, for bad news like sold, a price that won't move, or a delay",
+            "brief": "Short and to the point, for a buyer in a hurry",
+            "respectful": "Polite and formal, fewer emojis, for a formal buyer" } },
+        "states_wants": { "type": "noul", "instructions": "In their latest message, does the buyer describe the phone they want or their budget?" },
+    })
+}
+
+fn read_answers(raw: &Value) -> Answers {
+    let noul = |name: &str| raw[name]["noul"].as_f64().unwrap_or(0.0);
+    let score = |name: &str| raw[name]["score"].as_f64().unwrap_or(0.0);
+    Answers {
+        next_action: raw["next_action"]["choice"]
+            .as_str()
+            .unwrap_or("answer_question")
+            .to_owned(),
+        intent: score("intent"),
+        walk_away: score("walk_away"),
+        final_offer: noul("final_offer"),
+        lowballing: noul("lowballing"),
+        wants_human: noul("wants_human"),
+        upset: noul("upset"),
+        unknown_fact: noul("unknown_fact"),
+        states_wants: noul("states_wants"),
+    }
+}
+
+fn reply_schema() -> Value {
+    let text = json!({ "type": ["string", "null"] });
+    json!({
+        "type": "object", "additionalProperties": false, "required": ["reply", "extracted"],
+        "properties": {
+            "reply": { "type": "string" },
+            "extracted": {
+                "type": "object", "additionalProperties": false,
+                "required": ["buyer_name", "phone", "pickup_time", "area", "wants_text", "max_budget"],
+                "properties": {
+                    "buyer_name": text, "phone": text, "pickup_time": text, "area": text, "wants_text": text,
+                    "max_budget": { "type": ["integer", "null"] },
+                },
+            },
+        },
+    })
+}
+
+fn instructions(shop: &Shop) -> String {
+    let tone: Vec<String> = serde_json::from_str(&shop.tone_examples).unwrap_or_default();
+    let tone = tone
+        .iter()
+        .map(|t| format!("  - {t}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let name = &shop.name;
+    let or_unknown = |v: &Option<String>| v.clone().unwrap_or_else(|| "ask the owner".into());
+    format!(
+        "You write chat replies for {name}, a small second-hand phone shop, talking with a buyer on Telegram.
+The shop's code has already decided what to do. You only write the message for the given action.
+
+Rules:
+- Use only the item facts in the brief. Never invent specs, condition, history, warranty or delivery.
+- State only prices from prices_you_may_state. Never hint at a lowest price or how far the price can drop.
+- Never confirm payment, promise to hold or sell the phone, or say it is reserved: the owner confirms that.
+- If asked whether you are a bot: you are {name}'s assistant and the owner sees every chat.
+- Write like the buyer: same language (Nepali, English or a mix), in the same script they use, similar length. At most 3 short sentences.
+- Sound like a real person texting, not a sales bot: natural words, the shop's usual emojis (at most 1 or 2), the buyer's name or dai/didi now and then. No lists, no formal sales phrases.
+- `tone` sets how the message feels (warm, reassuring, playful, soft_apologetic, brief, respectful). `buyer_mood` is how they feel: when it matters, acknowledge it in a few words first (\"I understand, budget is tight\").
+- Never fake urgency or invent other buyers or other offers.
+- Sound like the shop's past replies:
+{tone}
+
+Shop: {location}. Payment: {payment}. Warranty: {warranty}.
+
+Actions:
+- answer: answer the buyer's question from the item facts.
+- send_proof: reassure with concrete facts (battery health, condition, defects stated honestly); offer more photos or a video from the owner.
+- ask_offer: say the price is `price` and ask what price they had in mind.
+- counter_offer: offer `price` instead of their number, warmly. Persuade with `angle`: value = condition, battery, included accessories; fairness = you are meeting them in the middle; speed = a quick deal if they come today; budget = it is only a little above their number.
+- hold_price: stay at `price` politely, no further discount; persuade with `angle`.
+- accept_offer: agree to `price`; ask when they can come and their name.
+- reserve: they are ready; repeat `price`, ask their name, time and area if not given, and say the owner will confirm.
+- ask_seller: say you will check that detail with the owner and reply soon.
+- hand_to_seller: say the owner will reply personally soon.
+- ask_which_item: ask which phone they mean; available_items lists what is on sale.
+- offer_backup_queue: someone is checking this phone out right now; offer to put them first in line if it frees up.
+- offer_waitlist: it is sold; apologise softly; ask their budget and storage so you can message them first when a similar one comes in.
+- save_waitlist: confirm they are on the list, without apologising again.
+
+extracted: only what the buyer said in this conversation, else null. max_budget in rupees (55k = 55000).",
+        location = or_unknown(&shop.location),
+        payment = or_unknown(&shop.payment),
+        warranty = or_unknown(&shop.warranty),
+    )
+}
+
+/// Bad news always lands gently, whatever Jev suggests.
+fn tone(action: Action, raw: &Value) -> Value {
+    match action {
+        Action::OfferWaitlist | Action::OfferBackupQueue | Action::HoldPrice { .. } => {
+            json!("soft_apologetic")
+        }
+        _ => raw["reply_tone"]["choice"].clone(),
+    }
+}
+
+pub async fn handle(
+    state: &AppState,
+    telegram: &Telegram,
+    message: &Message,
+) -> anyhow::Result<()> {
+    let Some(text) = message.text.as_deref() else {
+        return Ok(());
+    };
+    let db = &state.db;
+    let chat = message.chat.id;
+    telegram.typing(chat).await.ok();
+
+    let first_name = message
+        .from
+        .as_ref()
+        .and_then(|user| user.first_name.clone());
+    let (buyer_id, buyer_name, awaiting): (i64, Option<String>, Option<i64>) = sqlx::query_as(
+        "INSERT INTO buyers (channel, channel_user_id, name, last_message_at) VALUES ('telegram', ?, ?, unixepoch())
+         ON CONFLICT (channel, channel_user_id) DO UPDATE SET last_message_at = unixepoch(), name = COALESCE(buyers.name, excluded.name)
+         RETURNING id, name, awaiting_waitlist_for_item_id",
+    )
+    .bind(chat.to_string())
+    .bind(&first_name)
+    .fetch_one(db)
+    .await?;
+    let buyer_name = buyer_name.unwrap_or_else(|| "A buyer".into());
+    let item = resolve_item(db, buyer_id, text).await?;
+    let item_id = item.as_ref().map(|item| item.id);
+    let message_id: i64 = sqlx::query_scalar("INSERT INTO messages (buyer_id, item_id, direction, text) VALUES (?, ?, 'in', ?) RETURNING id")
+        .bind(buyer_id)
+        .bind(item_id)
+        .bind(text)
+        .fetch_one(db)
+        .await?;
+    let history: Vec<(String, String)> = sqlx::query_as(
+        "SELECT direction, text FROM (SELECT id, direction, text FROM messages WHERE buyer_id = ? ORDER BY id DESC LIMIT 12) ORDER BY id",
+    )
+    .bind(buyer_id)
+    .fetch_all(db)
+    .await?;
+    let conversation: Vec<Value> = history
+        .iter()
+        .map(|(direction, text)| json!({ "from": if direction == "in" { "buyer" } else { "shop" }, "text": text }))
+        .collect();
+    let (last_quote, counters): (Option<i64>, i64) = sqlx::query_as(
+        "SELECT (SELECT price_quoted FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND price_quoted IS NOT NULL ORDER BY id DESC LIMIT 1),
+                (SELECT COUNT(*) FROM decisions WHERE buyer_id = ?1 AND item_id = ?2 AND action = 'counter_offer')",
+    )
+    .bind(buyer_id)
+    .bind(item_id)
+    .fetch_one(db)
+    .await?;
+    let shop: Shop = sqlx::query_as("SELECT name, location, payment, warranty, tone_examples, bargain_pct FROM shop WHERE id = 1")
+        .fetch_optional(db)
+        .await?
+        .unwrap_or_else(|| Shop { name: "the shop".into(), tone_examples: "[]".into(), bargain_pct: 8.0, ..Default::default() });
+
+    // Jev reads the buyer. Without Jev the policy still enforces prices; it just reads nothing.
+    let facts = item.as_ref().map(Item::public_facts);
+    let jev_state = json!({
+        "item": facts, "our_last_quote": last_quote, "last_messages": conversation,
+        "we_offered_the_waitlist": awaiting.is_some(),
+    });
+    let raw = match &state.jev {
+        Some(jev) => jev
+            .ask(&jev_state, &questions())
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(error = %format!("{error:#}"), "Jev failed; deciding without it");
+                Value::Null
+            }),
+        None => Value::Null,
+    };
+    let answers = read_answers(&raw);
+    let floor = item.as_ref().map(|item| {
+        item.floor_price
+            .unwrap_or_else(|| policy::default_floor(item.price, shop.bargain_pct))
+    });
+    let offer = money::parse_offer_amount(text);
+    let situation = Situation {
+        item: item.as_ref().zip(floor).map(|(item, floor)| ItemView {
+            status: ItemStatus::parse(&item.status).unwrap_or(ItemStatus::Sold),
+            price: item.price,
+            floor,
+            reserved_by_buyer: item.reserved_by == Some(buyer_id),
+        }),
+        offer,
+        last_quote,
+        counters: counters as u32,
+        awaiting_waitlist: awaiting.is_some(),
+    };
+    let action = policy::decide(&answers, &situation);
+    tracing::info!(
+        buyer_id,
+        action = action.name(),
+        ?offer,
+        ?last_quote,
+        "decided"
+    );
+
+    // The writer phrases the action; the guard checks the prices and codes it used.
+    let on_sale: Vec<(String, String, Option<String>, i64)> = match action {
+        Action::AskWhichItem => sqlx::query_as("SELECT code, model, storage, price FROM items WHERE status = 'available' ORDER BY id DESC LIMIT 10")
+            .fetch_all(db)
+            .await?,
+        _ => Vec::new(),
+    };
+    let mut allowed: Vec<i64> = [
+        item.as_ref().map(|item| item.price),
+        action.price(),
+        last_quote,
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    allowed.extend(on_sale.iter().map(|row| row.3));
+    let mut codes: Vec<String> = item.iter().map(|item| item.code.clone()).collect();
+    codes.extend(on_sale.iter().map(|row| row.0.clone()));
+    let brief = json!({
+        "action": action.name(), "price": action.price(), "angle": raw["bargain_angle"]["choice"],
+        "tone": tone(action, &raw), "buyer_mood": raw["buyer_mood"]["choice"],
+        "prices_you_may_state": allowed, "item": facts,
+        "available_items": on_sale.iter().map(|(code, model, storage, price)| json!({ "code": code, "model": model, "storage": storage, "price": price })).collect::<Vec<_>>(),
+        "conversation": conversation, "buyer_message": text,
+    });
+    let written = write_reply(
+        state.writer.as_ref(),
+        &instructions(&shop),
+        &brief,
+        |reply| guard::check_reply(reply, floor, &allowed, text, &codes),
+    )
+    .await;
+
+    let reply = written
+        .as_ref()
+        .map_or(FALLBACK, |written| written.reply.as_str());
+    tracing::info!(buyer_id, %reply, "reply");
+    telegram.send_message(chat, reply).await?;
+    let extracted = written.as_ref().map(|written| written.extracted.clone());
+    sqlx::query(
+        "INSERT INTO messages (buyer_id, item_id, direction, text, raw) VALUES (?, ?, 'out', ?, ?)",
+    )
+    .bind(buyer_id)
+    .bind(item_id)
+    .bind(reply)
+    .bind(extracted.as_ref().map(Value::to_string))
+    .execute(db)
+    .await?;
+    let said = |key: &str| {
+        extracted
+            .as_ref()
+            .and_then(|e| e[key].as_str().map(str::to_owned))
+    };
+    sqlx::query("UPDATE buyers SET name = COALESCE(?, name), phone = COALESCE(?, phone), type = COALESCE(?, type), seriousness = COALESCE(?, seriousness) WHERE id = ?")
+        .bind(said("buyer_name"))
+        .bind(said("phone"))
+        .bind(raw["buyer_type"]["choice"].as_str())
+        .bind(raw["intent"]["score"].as_f64())
+        .bind(buyer_id)
+        .execute(db)
+        .await?;
+    sqlx::query("INSERT INTO decisions (buyer_id, item_id, message_id, answers, action, confidence, price_quoted) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(buyer_id)
+        .bind(item_id)
+        .bind(message_id)
+        .bind(raw.to_string())
+        .bind(action.name())
+        .bind(raw["next_action"]["confidence"].as_f64())
+        .bind(written.as_ref().and(action.price()))
+        .execute(db)
+        .await?;
+
+    let code = item
+        .as_ref()
+        .map_or_else(|| "a phone".to_owned(), |item| format!("#{}", item.code));
+    let alert = match (action, written.is_some()) {
+        (_, false) => Some((
+            "handoff",
+            format!("⚠️ I couldn't answer {buyer_name} about {code}: “{text}”"),
+        )),
+        (Action::HandToSeller, _) => Some((
+            "handoff",
+            format!("🙋 {buyer_name} needs you ({code}): “{text}”"),
+        )),
+        (Action::AskSeller, _) => Some((
+            "question",
+            format!("❓ {buyer_name} asks about {code}: “{text}”"),
+        )),
+        (Action::Accept { price }, _) => Some((
+            "deal",
+            format!("🤝 {buyer_name} agreed Rs {price} for {code}: “{text}”"),
+        )),
+        (Action::Reserve { price }, _) => Some((
+            "deal",
+            format!("🔥 {buyer_name} is ready to buy {code} at Rs {price}: “{text}”"),
+        )),
+        _ => None,
+    };
+    if let (Some((kind, alert)), Some(seller)) = (alert, state.seller_telegram_id) {
+        let alert = format!("{alert}\n\nReply to this message to answer {buyer_name}.");
+        let alert_id = telegram.send_message(seller, &alert).await?;
+        sqlx::query("INSERT INTO escalations (buyer_id, item_id, question, telegram_message_id, kind) VALUES (?, ?, ?, ?, ?)")
+            .bind(buyer_id)
+            .bind(item_id)
+            .bind(text)
+            .bind(alert_id)
+            .bind(kind)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Writes the reply and checks it; one retry that names the problem. None: no reply we can send.
+async fn write_reply(
+    writer: Option<&Writer>,
+    instructions: &str,
+    brief: &Value,
+    check: impl Fn(&str) -> Result<(), String>,
+) -> Option<Written> {
+    let writer = writer?;
+    let mut input = brief.to_string();
+    for _ in 0..2 {
+        let written: Written = match writer
+            .json(instructions, &input, "reply", reply_schema())
+            .await
+        {
+            Ok(written) => written,
+            Err(error) => {
+                tracing::error!(error = %format!("{error:#}"), "writer failed");
+                return None;
+            }
+        };
+        match check(&written.reply) {
+            Ok(()) => return Some(written),
+            Err(problem) => {
+                tracing::warn!(%problem, reply = %written.reply, "guard rejected a reply");
+                input = format!(
+                    "{brief}\n\nYour previous reply was rejected because {problem}. Write it again without that."
+                );
+            }
+        }
+    }
+    None
+}
+
+/// The item a buyer means: a code in the message, else the last item they talked about, else
+/// the only phone on sale.
+async fn resolve_item(db: &SqlitePool, buyer_id: i64, text: &str) -> sqlx::Result<Option<Item>> {
+    let code = text
+        .split(|c: char| !(c.is_alphanumeric() || c == '#'))
+        .filter(|word| word.starts_with(['#', 'p', 'P']))
+        .find_map(item_code);
+    if let Some(code) = code {
+        let item = sqlx::query_as(select_item!("WHERE code = ? AND status <> 'draft'"))
+            .bind(code)
+            .fetch_optional(db)
+            .await?;
+        if item.is_some() {
+            return Ok(item);
+        }
+    }
+    let last = sqlx::query_as(select_item!(
+        "WHERE id = (SELECT item_id FROM messages WHERE buyer_id = ? AND item_id IS NOT NULL ORDER BY id DESC LIMIT 1)"
+    ))
+    .bind(buyer_id)
+    .fetch_optional(db)
+    .await?;
+    if last.is_some() {
+        return Ok(last);
+    }
+    let mut on_sale: Vec<Item> = sqlx::query_as(select_item!(
+        "WHERE status IN ('available', 'reserved') LIMIT 2"
+    ))
+    .fetch_all(db)
+    .await?;
+    Ok(if on_sale.len() == 1 {
+        on_sale.pop()
+    } else {
+        None
+    })
+}
+
+/// The seller replied to an alert: send their words to the buyer, and keep answers to questions
+/// about an item as facts for next time. False when the message is not a reply to an alert.
+pub async fn relay_seller_answer(
+    state: &AppState,
+    telegram: &Telegram,
+    alert_id: i64,
+    answer: &str,
+) -> anyhow::Result<bool> {
+    let db = &state.db;
+    let row: Option<(i64, i64, Option<i64>, String, String, String)> = sqlx::query_as(
+        "SELECT e.id, b.id, e.item_id, b.channel_user_id, e.question, e.kind FROM escalations e
+         JOIN buyers b ON b.id = e.buyer_id WHERE e.telegram_message_id = ?",
+    )
+    .bind(alert_id)
+    .fetch_optional(db)
+    .await?;
+    let Some((escalation_id, buyer_id, item_id, chat, question, kind)) = row else {
+        return Ok(false);
+    };
+    telegram.send_message(chat.parse()?, answer).await?;
+    sqlx::query(
+        "INSERT INTO messages (buyer_id, item_id, direction, text) VALUES (?, ?, 'out', ?)",
+    )
+    .bind(buyer_id)
+    .bind(item_id)
+    .bind(answer)
+    .execute(db)
+    .await?;
+    sqlx::query("UPDATE escalations SET answer = ?, status = 'answered' WHERE id = ?")
+        .bind(answer)
+        .bind(escalation_id)
+        .execute(db)
+        .await?;
+    if let (Some(item_id), "question") = (item_id, kind.as_str()) {
+        sqlx::query(
+            "UPDATE items SET extra_facts = json_set(extra_facts, '$.seller_answers', json_insert(COALESCE(json_extract(extra_facts, '$.seller_answers'), json('[]')), '$[#]', json_object('question', ?, 'answer', ?))) WHERE id = ?",
+        )
+        .bind(&question)
+        .bind(answer)
+        .bind(item_id)
+        .execute(db)
+        .await?;
+    }
+    Ok(true)
+}

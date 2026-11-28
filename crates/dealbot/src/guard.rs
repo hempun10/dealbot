@@ -1,0 +1,67 @@
+//! Last check on every reply before it reaches a buyer.
+
+use crate::{command::item_code, money};
+
+/// `allowed`: prices the reply may state (asking price, the price of the action, the last quote).
+/// Amounts the buyer wrote may be repeated, but the floor only if the buyer said it first.
+/// `codes`: item codes the reply may mention.
+pub fn check_reply(
+    reply: &str,
+    floor: Option<i64>,
+    allowed: &[i64],
+    buyer_text: &str,
+    codes: &[String],
+) -> Result<(), String> {
+    let buyer = money::amounts(buyer_text);
+    for amount in money::amounts(reply) {
+        if Some(amount) == floor && !buyer.contains(&amount) {
+            return Err("it mentions the lowest price".into());
+        }
+        if !allowed.contains(&amount) && !buyer.contains(&amount) {
+            return Err(format!(
+                "it mentions {amount}, which is not a price it may state"
+            ));
+        }
+    }
+    for word in reply.split(|c: char| !(c.is_alphanumeric() || c == '#')) {
+        let looks_like_code = word.starts_with('#') || word.starts_with('P');
+        if let Some(code) = item_code(word).filter(|_| looks_like_code)
+            && !codes.contains(&code)
+        {
+            return Err(format!("it mentions another item, #{code}"));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_reply;
+
+    #[test]
+    fn replies() {
+        let floor = Some(48_000);
+        let allowed = [52_000, 50_500];
+        for (reply, buyer, ok) in [
+            (
+                "52k ho dai, 89% battery, aaja 5pm aauna milcha",
+                "kati ho?",
+                true,
+            ),
+            ("iPhone 13 128GB, 3 hours ma ready", "", true),
+            ("50.5k samma milaidinchu", "45 ma dinus", true),
+            ("48k samma milcha", "kati last?", false),
+            ("48,000 is too low", "48k final", true),
+            ("50k ma lanus", "45k", false),
+            ("#P001 ho yo", "", true),
+            ("#P002 pani cha", "", false),
+            ("P002 herna", "", false),
+        ] {
+            assert_eq!(
+                check_reply(reply, floor, &allowed, buyer, &["P001".into()]).is_ok(),
+                ok,
+                "{reply}"
+            );
+        }
+    }
+}

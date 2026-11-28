@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use anyhow::bail;
+use anyhow::{Context, bail};
 use axum::{
     body::Bytes,
     extract::State,
@@ -34,9 +34,14 @@ impl Telegram {
         })
     }
 
-    pub async fn send_message(&self, chat_id: i64, text: &str) -> anyhow::Result<()> {
-        self.call("sendMessage", json!({ "chat_id": chat_id, "text": text }))
-            .await
+    /// Returns the sent message's id (seller alerts keep it to match the seller's reply).
+    pub async fn send_message(&self, chat_id: i64, text: &str) -> anyhow::Result<i64> {
+        let message = self
+            .call("sendMessage", json!({ "chat_id": chat_id, "text": text }))
+            .await?;
+        message["message_id"]
+            .as_i64()
+            .context("sendMessage returned no message_id")
     }
 
     /// `caption` is cut to Telegram's 1024-character limit.
@@ -51,7 +56,8 @@ impl Telegram {
             "sendPhoto",
             json!({ "chat_id": chat_id, "photo": file_id, "caption": caption }),
         )
-        .await
+        .await?;
+        Ok(())
     }
 
     /// "typing…" in the chat while the writer model works.
@@ -60,10 +66,15 @@ impl Telegram {
             "sendChatAction",
             json!({ "chat_id": chat_id, "action": "typing" }),
         )
-        .await
+        .await?;
+        Ok(())
     }
 
-    async fn call(&self, method: &str, body: serde_json::Value) -> anyhow::Result<()> {
+    async fn call(
+        &self,
+        method: &str,
+        body: serde_json::Value,
+    ) -> anyhow::Result<serde_json::Value> {
         let response: ApiResponse = self
             .http
             .post(format!("{}/{method}", self.base))
@@ -78,7 +89,7 @@ impl Telegram {
                 response.description.unwrap_or_default()
             );
         }
-        Ok(())
+        Ok(response.result.unwrap_or_default())
     }
 }
 
@@ -99,6 +110,12 @@ pub struct Message {
     #[serde(default)]
     pub photo: Vec<PhotoSize>,
     pub media_group_id: Option<String>,
+    pub reply_to_message: Option<Box<Replied>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Replied {
+    pub message_id: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,12 +131,14 @@ pub struct Chat {
 #[derive(Debug, Deserialize)]
 pub struct User {
     pub id: i64,
+    pub first_name: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct ApiResponse {
     ok: bool,
     description: Option<String>,
+    result: Option<serde_json::Value>,
 }
 
 /// `POST /webhook/telegram`: check the secret, deduplicate, handle, then answer 200.
@@ -167,7 +186,7 @@ async fn first_time(db: &SqlitePool, update_id: i64) -> sqlx::Result<bool> {
     Ok(result.rows_affected() == 1)
 }
 
-/// The seller's messages go to the seller flow. Buyers get a holding reply until step 3.
+/// The seller's messages go to the seller flow, everyone else's to the buyer pipeline.
 async fn handle(state: &AppState, telegram: &Telegram, update: Update) -> anyhow::Result<()> {
     let Some(message) = update.message else {
         return Ok(());
@@ -176,17 +195,10 @@ async fn handle(state: &AppState, telegram: &Telegram, update: Update) -> anyhow
     let is_seller = from.is_some() && from == state.seller_telegram_id;
     tracing::info!(chat = message.chat.id, from = ?from, is_seller, "Telegram message");
     if is_seller {
-        return crate::seller::handle(state, telegram, &message).await;
+        crate::seller::handle(state, telegram, &message).await
+    } else {
+        crate::buyer::handle(state, telegram, &message).await
     }
-    if message.text.is_some() {
-        telegram
-            .send_message(
-                message.chat.id,
-                "Hi! 👋 Thanks for your message. The shop will reply soon.",
-            )
-            .await?;
-    }
-    Ok(())
 }
 
 /// Compares in time independent of where the first difference is.

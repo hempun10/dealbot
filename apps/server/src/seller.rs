@@ -79,6 +79,12 @@ pub async fn handle(
         }
         return Ok(());
     };
+    if let Some(replied) = &message.reply_to_message
+        && crate::buyer::relay_seller_answer(state, telegram, replied.message_id, text).await?
+    {
+        telegram.send_message(chat, "Sent ✅").await?;
+        return Ok(());
+    }
     let db = &state.db;
     let reply = match command::parse(text) {
         Command::Listing => return create_listing(state, telegram, chat, text, photo).await,
@@ -103,7 +109,7 @@ pub async fn handle(
         Command::Price(code, amount) => price(db, &code, amount).await?,
         Command::Help => HELP.to_owned(),
     };
-    telegram.send_message(chat, &reply).await
+    telegram.send_message(chat, &reply).await.map(drop)
 }
 
 async fn create_listing(
@@ -119,7 +125,8 @@ async fn create_listing(
                 chat,
                 "The writer model is not configured (DEALBOT_OPENAI_BASE).",
             )
-            .await;
+            .await
+            .map(drop);
     };
     telegram.typing(chat).await.ok();
     let tone: Option<String> = sqlx::query_scalar("SELECT tone_examples FROM shop WHERE id = 1")
@@ -144,7 +151,7 @@ async fn create_listing(
         let reply = format!(
             "Sorry, {problem}. Send the description again, e.g. \"iPhone 13, 128GB, 89% battery, 52k, lowest 48k\"."
         );
-        return telegram.send_message(chat, &reply).await;
+        return telegram.send_message(chat, &reply).await.map(drop);
     }
 
     // One draft at a time: a new description replaces the unposted one.
@@ -197,7 +204,7 @@ async fn create_listing(
     preview += "\n\nReply \"post\" to publish, or send a corrected description.";
     match photo {
         Some(file_id) => telegram.send_photo(chat, file_id, &preview).await,
-        None => telegram.send_message(chat, &preview).await,
+        None => telegram.send_message(chat, &preview).await.map(drop),
     }
 }
 

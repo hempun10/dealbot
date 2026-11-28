@@ -1,3 +1,4 @@
+mod buyer;
 mod providers;
 mod seller;
 mod telegram;
@@ -19,6 +20,7 @@ pub struct AppState {
     pub telegram: Option<telegram::Telegram>,
     pub seller_telegram_id: Option<i64>,
     pub writer: Option<providers::writer::Writer>,
+    pub jev: Option<providers::jev::Jev>,
 }
 
 #[tokio::main]
@@ -40,6 +42,11 @@ async fn main() -> anyhow::Result<()> {
             .openai_base
             .as_deref()
             .map(providers::writer::Writer::new)
+            .transpose()?,
+        jev: config
+            .typesafe_base
+            .as_deref()
+            .map(providers::jev::Jev::new)
             .transpose()?,
     };
     if state.telegram.is_none() {

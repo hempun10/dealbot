@@ -10,7 +10,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | --- | --- | --- | --- |
 | `DEALBOT_LISTEN` | `127.0.0.1:3002` | used | Address to bind. On the Sprite: `0.0.0.0:8080` |
 | `DEALBOT_DATABASE_PATH` | `data/dealbot.sqlite` | used | SQLite file |
-| `DEALBOT_TYPESAFE_BASE` | — | step 3 | Gateway URL of the TypeSafe connector |
+| `DEALBOT_TYPESAFE_BASE` | — | used | Gateway URL of the TypeSafe connector |
 | `DEALBOT_OPENAI_BASE` | — | used | Gateway URL of the OpenAI connector (writer model) |
 | `DEALBOT_PINECONE_BASE` | — | step 5 | Gateway URL of the Pinecone connector (index host, see the spec §7.3) |
 | `DEALBOT_TELEGRAM_BASE` | — | used | Gateway URL of the Telegram Custom API connector |

@@ -14,7 +14,7 @@ use crate::{
     telegram::{Message, Telegram},
 };
 
-const HELP: &str = "Send a phone to list: a photo with a caption like \"iPhone 13, 128GB, 89% battery, small scratch, 52k, lowest 48k\".\n\nCommands: post · discard · list · sold P001 · release P001 · price P001 50k";
+const HELP: &str = "Send a phone to list: a photo with a caption like \"iPhone 13, 128GB, 89% battery, small scratch, 52k, lowest 48k\".\n\nCommands: post · discard · list · sold P001 · release P001 · price P001 50k · tick";
 
 const LISTING_INSTRUCTIONS: &str = "You turn a phone seller's short note into a shop listing.
 Extract only what the note says. Use null or [] for anything it does not state; never guess.
@@ -98,6 +98,13 @@ pub async fn handle(
             _ => "Draft discarded.".to_owned(),
         },
         Command::List => list(db).await?,
+        Command::Tick => {
+            let done = crate::tick::run(state, telegram).await?;
+            format!(
+                "Tick done: {} hold prompt(s), {} message(s) sent, {} skipped.",
+                done.holds_prompted, done.sent, done.skipped
+            )
+        }
         Command::Sold(code) => match transition(db, &code, ItemStatus::Sold).await? {
             Ok(item_id) => match crate::buyer::item_sold(state, telegram, item_id).await? {
                 0 => format!("#{code} marked sold ✅"),

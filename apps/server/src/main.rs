@@ -2,6 +2,7 @@ mod buyer;
 mod providers;
 mod seller;
 mod telegram;
+mod tick;
 mod waitlist;
 
 use axum::{
@@ -23,6 +24,7 @@ pub struct AppState {
     pub writer: Option<providers::writer::Writer>,
     pub jev: Option<providers::jev::Jev>,
     pub pinecone: Option<providers::pinecone::Pinecone>,
+    pub tick_token: Option<String>,
 }
 
 #[tokio::main]
@@ -55,6 +57,7 @@ async fn main() -> anyhow::Result<()> {
             .as_deref()
             .map(providers::pinecone::Pinecone::new)
             .transpose()?,
+        tick_token: config.tick_token.clone(),
     };
     if state.telegram.is_none() {
         tracing::warn!("Telegram is not configured: /webhook/telegram answers 404");
@@ -72,6 +75,7 @@ fn router(state: AppState) -> Router {
         .route("/health/live", get(|| async { "ok" }))
         .route("/health/ready", get(ready))
         .route("/webhook/telegram", post(telegram::webhook))
+        .route("/tick", post(tick::route))
         .with_state(state)
 }
 

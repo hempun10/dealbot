@@ -2,6 +2,7 @@
 # Runs ON the Sprite (the just recipes upload it). Edits ~/dealbot/.env (not in git, mode 600, kept across deploys)
 # and registers the Telegram webhook through the Sprites gateway.
 #   remote.sh set-env KEY=VALUE…
+#   remote.sh ensure-secret KEY
 #   remote.sh telegram-webhook <gateway base URL> <public Sprite URL>
 set -euo pipefail
 env_file=$HOME/dealbot/.env
@@ -19,6 +20,11 @@ set_env() {
 get_env() { sed -n "s/^$1=//p" "$env_file"; }
 
 case "${1:-}" in
+	ensure-secret)
+		# Generates a random value on the Sprite if KEY is not set yet (the value never leaves the Sprite).
+		key=${2:?KEY}
+		[ -n "$(get_env "$key")" ] || set_env "$key=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+		;;
 	set-env)
 		shift
 		for pair in "$@"; do set_env "$pair"; done

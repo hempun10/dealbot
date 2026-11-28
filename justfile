@@ -61,6 +61,15 @@ sprite-env +pairs:
 telegram-webhook connector="KOkkRYoIA9OkGvPwjb744A":
     sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh telegram-webhook "https://api.sprites.dev/v1/gateway/custom_api/{{connector}}" "$(sprite info -s {{sprite}} | sed -n 's/^URL: //p')"
 
+# Create DEALBOT_TICK_TOKEN on the Sprite if missing (it stays there), then restart.
+sprite-tick-token:
+    sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh ensure-secret DEALBOT_TICK_TOKEN
+    sprite exec -s {{sprite}} --no-stdin -- sprite-env services restart app --no-stream
+
+# Run scheduled work now (holds, follow-ups), from the Sprite with its own token.
+tick:
+    sprite exec -s {{sprite}} --no-stdin -- bash -c 'curl -s -X POST localhost:8080/tick -H "Authorization: Bearer $(sed -n s/^DEALBOT_TICK_TOKEN=//p ~/dealbot/.env)"; echo'
+
 # Apply scripts/seed.sql to the Sprite's database.
 sprite-seed:
     sprite exec -s {{sprite}} --stdin -- sqlite3 /home/sprite/dealbot/data/dealbot.sqlite < scripts/seed.sql

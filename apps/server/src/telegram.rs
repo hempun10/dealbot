@@ -173,6 +173,10 @@ pub async fn webhook(State(state): State<AppState>, headers: HeaderMap, body: By
     if let Err(error) = handle(&state, telegram, update).await {
         tracing::error!(error = %format!("{error:#}"), "Telegram update failed");
     }
+    // Scheduled work rides along with traffic (the Sprite is awake now anyway).
+    if let Err(error) = crate::tick::run(&state, telegram).await {
+        tracing::error!(error = %format!("{error:#}"), "tick after update failed");
+    }
     StatusCode::OK
 }
 
@@ -202,7 +206,7 @@ async fn handle(state: &AppState, telegram: &Telegram, update: Update) -> anyhow
 }
 
 /// Compares in time independent of where the first difference is.
-fn same_secret(given: &[u8], expected: &[u8]) -> bool {
+pub(crate) fn same_secret(given: &[u8], expected: &[u8]) -> bool {
     given.len() == expected.len()
         && given
             .iter()

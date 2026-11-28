@@ -17,6 +17,8 @@ pub struct Config {
     pub typesafe_base: Option<String>,
     /// Gateway URL of the Pinecone connector (the index is reached at `<base>/indexes/dealbot-waitlist`).
     pub pinecone_base: Option<String>,
+    /// Bearer token for `POST /tick` (16+ characters); without it the route answers 404.
+    pub tick_token: Option<String>,
 }
 
 /// The Telegram connector's gateway URL and the secret Telegram sends with every webhook call.
@@ -67,6 +69,14 @@ impl Config {
                 .map(|base| base.trim_end_matches('/').to_owned()),
             pinecone_base: var("DEALBOT_PINECONE_BASE")
                 .map(|base| base.trim_end_matches('/').to_owned()),
+            tick_token: match var("DEALBOT_TICK_TOKEN") {
+                Some(token) if !valid_secret(&token) => {
+                    bail!(
+                        "DEALBOT_TICK_TOKEN must be 16 to 256 characters: letters, digits, _ and -"
+                    )
+                }
+                token => token,
+            },
         })
     }
 }

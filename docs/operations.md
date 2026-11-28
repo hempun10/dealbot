@@ -16,7 +16,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | `DEALBOT_TELEGRAM_BASE` | — | used | Gateway URL of the Telegram Custom API connector |
 | `DEALBOT_SELLER_TELEGRAM_ID` | — | used | Seller's numeric Telegram user id (the step 1 echo bot replies with yours) |
 | `DEALBOT_TELEGRAM_WEBHOOK_SECRET` | — | used | 16–256 chars `A-Za-z0-9_-`; Telegram sends it in `X-Telegram-Bot-Api-Secret-Token`. Set both Telegram variables or neither |
-| `DEALBOT_TICK_TOKEN` | — | step 6 | Bearer token for `POST /tick` |
+| `DEALBOT_TICK_TOKEN` | — | used | Bearer token for `POST /tick` (16+ chars). Created on the Sprite by `just sprite-tick-token`; `just tick` runs it |
 | `DEALBOT_DASHBOARD_TOKEN` | — | step 7 | Token for `/dashboard` |
 | `RUST_LOG` | `info` | used | Log filter |
 

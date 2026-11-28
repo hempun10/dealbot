@@ -61,17 +61,17 @@ impl Item {
 }
 
 #[derive(sqlx::FromRow, Default)]
-struct Shop {
-    name: String,
-    location: Option<String>,
-    payment: Option<String>,
-    warranty: Option<String>,
-    tone_examples: String,
-    bargain_pct: f64,
-    hold_hours: i64,
-    quiet_start: String,
-    quiet_end: String,
-    timezone: String,
+pub(crate) struct Shop {
+    pub(crate) name: String,
+    pub(crate) location: Option<String>,
+    pub(crate) payment: Option<String>,
+    pub(crate) warranty: Option<String>,
+    pub(crate) tone_examples: String,
+    pub(crate) bargain_pct: f64,
+    pub(crate) hold_hours: i64,
+    pub(crate) quiet_start: String,
+    pub(crate) quiet_end: String,
+    pub(crate) timezone: String,
 }
 
 #[derive(Deserialize)]
@@ -121,6 +121,11 @@ fn questions() -> Value {
             "soft_apologetic": "Gentle and sorry, for bad news like sold, a price that won't move, or a delay",
             "brief": "Short and to the point, for a buyer in a hurry",
             "respectful": "Polite and formal, fewer emojis, for a formal buyer" } },
+        "follow_up": { "type": "choice", "instructions": "If the buyer goes quiet after this, when should the shop send one friendly follow-up?", "criteria": {
+            "in_2h": "Hot, about to decide or coming today",
+            "tonight": "Interested, likely to answer in the evening",
+            "tomorrow": "Needs time to think or arrange money",
+            "never": "Not interested, done, or a follow-up would be pushy" } },
         "states_wants": { "type": "noul", "instructions": "In their latest message, does the buyer describe the phone they want or their budget?" },
     })
 }
@@ -199,6 +204,8 @@ Actions:
 - hold_price: say sorry, that number isn't possible, the last price is still `price`. Short and kind; never agree to a lower number.
 - accept_offer: agree, `price` is final; ask when they can come and their name.
 - reserve: the deal is done at `price`; confirm it and ask when they will come (and their name and area if not given). Never mention holding, reserving or how long.
+- follow_up: the buyer went quiet; one short, friendly nudge that fits `buyer_type`: ready_buyer = are they still coming; researcher = offer more photos or a video; bargainer = the last price is still `price`, one reason it is worth it. Never pushy, no new discount.
+- stopped: they asked for no more messages; confirm kindly in one line.
 - waitlist_match: they asked earlier for `wants`; this phone just came in and they are seeing it before anyone else; give the key specs and `price` and ask if they want it.
 - item_free_again: the phone they asked about is available again and they are first in line; ask if they still want it at `price`.
 - ask_seller: say you will check that detail with the owner and reply soon.
@@ -227,7 +234,7 @@ pub(crate) async fn load_item(db: &SqlitePool, id: i64) -> sqlx::Result<Item> {
         .await
 }
 
-async fn load_shop(db: &SqlitePool) -> sqlx::Result<Shop> {
+pub(crate) async fn load_shop(db: &SqlitePool) -> sqlx::Result<Shop> {
     let shop = sqlx::query_as(
         "SELECT name, location, payment, warranty, tone_examples, bargain_pct, hold_hours, quiet_start, quiet_end, timezone FROM shop WHERE id = 1",
     )
@@ -246,7 +253,7 @@ async fn load_shop(db: &SqlitePool) -> sqlx::Result<Shop> {
 }
 
 /// The last 12 messages with this buyer, oldest first, as `{ from, text }`.
-async fn conversation(db: &SqlitePool, buyer_id: i64) -> sqlx::Result<Vec<Value>> {
+pub(crate) async fn conversation(db: &SqlitePool, buyer_id: i64) -> sqlx::Result<Vec<Value>> {
     let history: Vec<(String, String)> = sqlx::query_as(
         "SELECT direction, text FROM (SELECT id, direction, text FROM messages WHERE buyer_id = ? ORDER BY id DESC LIMIT 12) ORDER BY id",
     )
@@ -295,6 +302,18 @@ pub async fn handle(
     .fetch_one(db)
     .await?;
     let buyer_name = buyer_name.unwrap_or_else(|| "A buyer".into());
+    // They wrote, so a pending nudge is no longer needed.
+    sqlx::query("UPDATE followups SET status = 'cancelled' WHERE buyer_id = ? AND status = 'pending' AND kind = 'follow_up'")
+        .bind(buyer_id)
+        .execute(db)
+        .await?;
+    if text
+        .trim()
+        .trim_end_matches(['.', '!'])
+        .eq_ignore_ascii_case("stop")
+    {
+        return stop(state, telegram, buyer_id, chat, text).await;
+    }
     let item = resolve_item(db, buyer_id, text).await?;
     let item_id = item.as_ref().map(|item| item.id);
     let message_id: i64 = sqlx::query_scalar("INSERT INTO messages (buyer_id, item_id, direction, text) VALUES (?, ?, 'in', ?) RETURNING id")
@@ -471,6 +490,43 @@ pub async fn handle(
         .bind(written.as_ref().and(action.price()))
         .execute(db)
         .await?;
+
+    // A friendly nudge if they go quiet: Jev picks when, at most 2 per buyer and item.
+    let nudge_worthy = matches!(
+        action,
+        Action::Answer
+            | Action::SendProof
+            | Action::AskOffer { .. }
+            | Action::Counter { .. }
+            | Action::HoldPrice { .. }
+            | Action::Accept { .. }
+            | Action::Reserve { .. }
+    );
+    let now: i64 = sqlx::query_scalar("SELECT unixepoch()")
+        .fetch_one(db)
+        .await?;
+    let due = raw["follow_up"]["choice"].as_str().and_then(|choice| {
+        clock::follow_up_due(
+            now,
+            choice,
+            &shop.timezone,
+            &shop.quiet_start,
+            &shop.quiet_end,
+        )
+    });
+    if let (true, Some(due), Some(item_id), true) = (nudge_worthy, due, item_id, written.is_some())
+    {
+        sqlx::query(
+            "INSERT INTO followups (buyer_id, item_id, due_at, kind, attempt)
+             SELECT ?1, ?2, ?3, 'follow_up', COUNT(*) + 1 FROM followups WHERE buyer_id = ?1 AND item_id = ?2 AND kind = 'follow_up' AND status = 'sent'
+             HAVING COUNT(*) < 2",
+        )
+        .bind(buyer_id)
+        .bind(item_id)
+        .bind(due)
+        .execute(db)
+        .await?;
+    }
 
     // Two-turn waitlist: offering sets the flag, the next turn clears it whatever the answer.
     match (action, item_id) {
@@ -740,10 +796,19 @@ pub(crate) async fn reach_out(
         .bind(buyer_id)
         .fetch_one(db)
         .await?;
+    let last_quote: Option<i64> = sqlx::query_scalar(
+        "SELECT price_quoted FROM decisions WHERE buyer_id = ? AND item_id = ? AND price_quoted IS NOT NULL ORDER BY id DESC LIMIT 1",
+    )
+    .bind(buyer_id)
+    .bind(item_id)
+    .fetch_optional(db)
+    .await?
+    .flatten();
+    let price = last_quote.map_or(item.price, |quote| quote.min(item.price));
     let mut brief = json!({
-        "action": action, "price": item.price,
+        "action": action, "price": price,
         "tone": if action == "offer_waitlist" { "soft_apologetic" } else { "warm" },
-        "prices_you_may_state": [item.price], "item": item.public_facts(),
+        "prices_you_may_state": [item.price, price], "item": item.public_facts(),
         "conversation": conversation(db, buyer_id).await?, "buyer_message": null,
     });
     if let Value::Object(extra) = extra {
@@ -760,12 +825,13 @@ pub(crate) async fn reach_out(
         state.writer.as_ref(),
         &instructions(&shop),
         &brief,
-        |reply| guard::check_reply(reply, Some(floor), &[item.price], None, "", &codes),
+        |reply| guard::check_reply(reply, Some(floor), &[item.price, price], None, "", &codes),
     )
     .await
     else {
         return Ok(false);
     };
+    tracing::info!(buyer_id, item_id, action, reply = %written.reply, "reach out");
     telegram.send_message(chat.parse()?, &written.reply).await?;
     sqlx::query(
         "INSERT INTO messages (buyer_id, item_id, direction, text) VALUES (?, ?, 'out', ?)",
@@ -871,4 +937,45 @@ pub async fn item_sold(
         }
     }
     Ok(waiting.len())
+}
+
+/// "stop": no more waitlist messages or follow-ups for this buyer.
+async fn stop(
+    state: &AppState,
+    telegram: &Telegram,
+    buyer_id: i64,
+    chat: i64,
+    text: &str,
+) -> anyhow::Result<()> {
+    let db = &state.db;
+    sqlx::query(
+        "UPDATE followups SET status = 'cancelled' WHERE buyer_id = ? AND status = 'pending'",
+    )
+    .bind(buyer_id)
+    .execute(db)
+    .await?;
+    let entries: Vec<(i64, String, Option<i64>)> =
+        sqlx::query_as("UPDATE waitlist SET active = 0 WHERE buyer_id = ? AND active = 1 RETURNING id, wants_text, max_budget")
+            .bind(buyer_id)
+            .fetch_all(db)
+            .await?;
+    for (id, wants, budget) in entries {
+        if let Err(error) = crate::waitlist::deactivate(state, id, buyer_id, &wants, budget).await {
+            tracing::error!(error = %format!("{error:#}"), waitlist_id = id, "could not deactivate the waitlist entry");
+        }
+    }
+    sqlx::query("UPDATE buyers SET awaiting_waitlist_for_item_id = NULL WHERE id = ?")
+        .bind(buyer_id)
+        .execute(db)
+        .await?;
+    let reply = "Done 🙏 No more messages from us. Write any time if you need a phone.";
+    for (direction, text) in [("in", text), ("out", reply)] {
+        sqlx::query("INSERT INTO messages (buyer_id, direction, text) VALUES (?, ?, ?)")
+            .bind(buyer_id)
+            .bind(direction)
+            .bind(text)
+            .execute(db)
+            .await?;
+    }
+    telegram.send_message(chat, reply).await.map(drop)
 }

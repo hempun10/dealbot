@@ -21,6 +21,29 @@ pub fn quiet_wait(now: i64, timezone: &str, start: &str, end: &str) -> Option<i6
     quiet.then(|| (end - local).rem_euclid(1_440) * 60)
 }
 
+/// When to nudge a buyer who went quiet, from Jev's follow-up choice; never inside quiet hours.
+/// None for "never" or an unknown choice.
+pub fn follow_up_due(
+    now: i64,
+    choice: &str,
+    timezone: &str,
+    quiet_start: &str,
+    quiet_end: &str,
+) -> Option<i64> {
+    let offset = utc_offset_minutes(timezone) * 60;
+    let due = match choice {
+        "in_2h" => now + 2 * 3600,
+        "tonight" => {
+            // 19:00 local today, or in 2 hours if that has passed.
+            let local_midnight = now + offset - (now + offset).rem_euclid(86_400) - offset;
+            (local_midnight + 19 * 3600).max(now + 2 * 3600)
+        }
+        "tomorrow" => now + 24 * 3600,
+        _ => return None,
+    };
+    Some(due + quiet_wait(due, timezone, quiet_start, quiet_end).unwrap_or(0))
+}
+
 fn minutes(hhmm: &str) -> Option<i64> {
     let (h, m) = hhmm.split_once(':')?;
     Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)
@@ -28,7 +51,7 @@ fn minutes(hhmm: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::quiet_wait;
+    use super::{follow_up_due, quiet_wait};
 
     /// Unix time for a Kathmandu wall-clock time on 2026-11-28 (UTC+5:45).
     fn ktm(h: i64, m: i64) -> i64 {
@@ -43,5 +66,18 @@ mod tests {
         assert_eq!(q(22, 0), Some(10 * 3600));
         assert_eq!(q(7, 30), Some(30 * 60));
         assert_eq!(q(8, 0), None);
+    }
+
+    #[test]
+    fn follow_ups_skip_quiet_hours() {
+        let due =
+            |h, m, choice| follow_up_due(ktm(h, m), choice, "Asia/Kathmandu", "22:00", "08:00");
+        assert_eq!(due(12, 0, "in_2h"), Some(ktm(14, 0)));
+        assert_eq!(due(12, 0, "tonight"), Some(ktm(19, 0)));
+        assert_eq!(due(18, 0, "tonight"), Some(ktm(20, 0)));
+        // 21:00 + 2 h lands at 23:00, inside quiet hours: moved to 08:00 next day.
+        assert_eq!(due(21, 0, "in_2h"), Some(ktm(8, 0) + 86_400));
+        assert_eq!(due(12, 0, "tomorrow"), Some(ktm(12, 0) + 86_400));
+        assert_eq!(due(12, 0, "never"), None);
     }
 }

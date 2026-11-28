@@ -9,6 +9,25 @@ use crate::{AppState, buyer, telegram::Telegram};
 /// Stored as the budget when the buyer gave none, so the budget filter keeps them.
 const NO_BUDGET: i64 = 9_999_999;
 
+/// The buyer said "stop": keep the record but stop matching it.
+pub async fn deactivate(
+    state: &AppState,
+    waitlist_id: i64,
+    buyer_id: i64,
+    wants: &str,
+    budget: Option<i64>,
+) -> anyhow::Result<()> {
+    let Some(pinecone) = &state.pinecone else {
+        return Ok(());
+    };
+    pinecone
+        .upsert(&json!({
+            "_id": format!("wl_{waitlist_id}"), "wants_text": wants, "max_budget": budget.unwrap_or(NO_BUDGET),
+            "has_budget": budget.is_some(), "active": false, "buyer_id": buyer_id,
+        }))
+        .await
+}
+
 pub async fn index_entry(
     state: &AppState,
     waitlist_id: i64,

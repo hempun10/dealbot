@@ -9,6 +9,8 @@ pub enum Command {
     /// Delete the current draft.
     Discard,
     List,
+    /// Run scheduled work now (holds, follow-ups).
+    Tick,
     Sold(String),
     Release(String),
     Price(String, i64),
@@ -26,6 +28,7 @@ pub fn parse(text: &str) -> Command {
         (["post" | "publish"], _) => Command::Post,
         (["discard" | "cancel"], _) => Command::Discard,
         (["list" | "stock" | "/list"], _) => Command::List,
+        (["tick" | "/tick"], _) => Command::Tick,
         ([_, _], Some(code)) if words.contains(&"sold") => Command::Sold(code),
         ([_, _], Some(code)) if words.contains(&"release") => Command::Release(code),
         (["price", _, rest @ ..], Some(code)) if item_code(words[1]).is_some() => {
@@ -87,6 +90,7 @@ mod tests {
             (" Post ", Post),
             ("discard", Discard),
             ("list", List),
+            ("tick", Tick),
             ("sold P042", Sold(p42())),
             ("#p42 sold", Sold(p42())),
             ("release #P042", Release(p42())),

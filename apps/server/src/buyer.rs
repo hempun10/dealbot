@@ -190,8 +190,8 @@ Actions:
 - answer: answer the buyer's question from the item facts.
 - send_proof: reassure with concrete facts (battery health, condition, defects stated honestly); offer more photos or a video from the owner.
 - ask_offer: say the price is `price` and ask what price they had in mind.
-- counter_offer: offer `price` instead of their number, warmly. Persuade with `angle`: value = condition, battery, included accessories; fairness = you are meeting them in the middle; speed = a quick deal if they come today; budget = it is only a little above their number.
-- hold_price: stay at `price` politely, no further discount; persuade with `angle`.
+- counter_offer: offer `price` instead of their number, warmly. Never agree to their number. Persuade with `angle`: value = condition, battery, included accessories; fairness = you are meeting them in the middle; speed = a quick deal if they come today; budget = it is only a little above their number.
+- hold_price: stay at `price` politely, no further discount, never agree to a lower number; persuade with `angle`.
 - accept_offer: agree to `price`; ask when they can come and their name.
 - reserve: they are ready; repeat `price`, ask their name, time and area if not given, and say the owner will confirm.
 - ask_seller: say you will check that detail with the owner and reply soon.
@@ -351,7 +351,7 @@ pub async fn handle(
         state.writer.as_ref(),
         &instructions(&shop),
         &brief,
-        |reply| guard::check_reply(reply, floor, &allowed, text, &codes),
+        |reply| guard::check_reply(reply, floor, &allowed, action.price(), text, &codes),
     )
     .await;
 

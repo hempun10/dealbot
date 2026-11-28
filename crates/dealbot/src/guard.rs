@@ -4,11 +4,13 @@ use crate::{command::item_code, money};
 
 /// `allowed`: prices the reply may state (asking price, the price of the action, the last quote).
 /// Amounts the buyer wrote may be repeated, but the floor only if the buyer said it first.
-/// `codes`: item codes the reply may mention.
+/// `required`: the price the action quotes; the reply must state it (so a counter-offer can't turn
+/// into accepting the buyer's number). `codes`: item codes the reply may mention.
 pub fn check_reply(
     reply: &str,
     floor: Option<i64>,
     allowed: &[i64],
+    required: Option<i64>,
     buyer_text: &str,
     codes: &[String],
 ) -> Result<(), String> {
@@ -17,7 +19,11 @@ pub fn check_reply(
         return Err("it uses Devanagari letters but the buyer writes in Latin letters".into());
     }
     let buyer = money::amounts(buyer_text);
-    for amount in money::amounts(reply) {
+    let stated = money::amounts(reply);
+    if let Some(price) = required.filter(|price| !stated.contains(price)) {
+        return Err(format!("it must state the price {price}"));
+    }
+    for amount in stated {
         if Some(amount) == floor && !buyer.contains(&amount) {
             return Err("it mentions the lowest price".into());
         }
@@ -64,10 +70,26 @@ mod tests {
             ("तपाईँको budget?", "तपाईँ", true),
         ] {
             assert_eq!(
-                check_reply(reply, floor, &allowed, buyer, &["P001".into()]).is_ok(),
+                check_reply(reply, floor, &allowed, None, buyer, &["P001".into()]).is_ok(),
                 ok,
                 "{reply}"
             );
         }
+    }
+
+    #[test]
+    fn a_quoted_price_must_be_stated() {
+        let check = |reply| {
+            check_reply(
+                reply,
+                Some(48_000),
+                &[52_000, 49_000],
+                Some(49_000),
+                "48k final",
+                &[],
+            )
+        };
+        assert!(check("49k ma milcha dai").is_ok());
+        assert!(check("Dai, 48k ma milcha 👍").is_err());
     }
 }

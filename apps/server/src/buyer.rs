@@ -154,7 +154,7 @@ fn reply_schema() -> Value {
                 "type": "object", "additionalProperties": false,
                 "required": ["buyer_name", "phone", "pickup_time", "area", "wants_text", "max_budget"],
                 "properties": {
-                    "buyer_name": text, "phone": text, "pickup_time": text, "area": text, "wants_text": text,
+                    "buyer_name": text, "phone": { "type": ["string", "null"], "description": "the buyer's phone number, digits" }, "pickup_time": text, "area": text, "wants_text": text,
                     "max_budget": { "type": ["integer", "null"] },
                 },
             },
@@ -185,7 +185,7 @@ Rules:
 - Don't repeat facts already said in the conversation unless the buyer asks again; move the chat forward.
 - Sound like a real person texting, not a sales bot: natural words, the shop's usual emojis (at most 1 or 2), the buyer's name now and then. Say dai or didi only when it is clear which fits; otherwise use hajur or their name. No lists, no formal sales phrases.
 - `tone` sets how the message feels (warm, reassuring, playful, soft_apologetic, brief, respectful). `buyer_mood` is how they feel: when it matters, acknowledge it in a few words first (\"I understand, budget is tight\").
-- Never fake urgency or invent other buyers or other offers.
+- Never fake urgency or invent other buyers or other offers. Never promise new stock or when a phone will come in.
 - Sound like the shop's past replies:
 {tone}
 

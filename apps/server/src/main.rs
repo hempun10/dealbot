@@ -1,3 +1,5 @@
+mod providers;
+mod seller;
 mod telegram;
 
 use axum::{
@@ -16,6 +18,7 @@ pub struct AppState {
     pub db: SqlitePool,
     pub telegram: Option<telegram::Telegram>,
     pub seller_telegram_id: Option<i64>,
+    pub writer: Option<providers::writer::Writer>,
 }
 
 #[tokio::main]
@@ -33,6 +36,11 @@ async fn main() -> anyhow::Result<()> {
             .map(telegram::Telegram::new)
             .transpose()?,
         seller_telegram_id: config.seller_telegram_id,
+        writer: config
+            .openai_base
+            .as_deref()
+            .map(providers::writer::Writer::new)
+            .transpose()?,
     };
     if state.telegram.is_none() {
         tracing::warn!("Telegram is not configured: /webhook/telegram answers 404");

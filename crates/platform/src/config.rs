@@ -11,6 +11,8 @@ pub struct Config {
     pub database_path: PathBuf,
     pub telegram: Option<TelegramConfig>,
     pub seller_telegram_id: Option<i64>,
+    /// Gateway URL of the OpenAI connector (writer model).
+    pub openai_base: Option<String>,
 }
 
 /// The Telegram connector's gateway URL and the secret Telegram sends with every webhook call.
@@ -55,6 +57,8 @@ impl Config {
                 .into(),
             telegram,
             seller_telegram_id,
+            openai_base: var("DEALBOT_OPENAI_BASE")
+                .map(|base| base.trim_end_matches('/').to_owned()),
         })
     }
 }

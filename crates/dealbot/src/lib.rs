@@ -1,5 +1,6 @@
 //! Dealbot domain rules. This crate does not depend on Axum, SQLx or any HTTP client,
 //! so every rule here is a plain function with plain tests.
 
+pub mod command;
 pub mod item;
 pub mod money;

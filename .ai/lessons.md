@@ -38,3 +38,4 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 - Telegram retries webhooks on errors and retries can arrive out of order: dedupe on every `update_id`, not a "last seen"
   number (2026-11-28).
 - 2026-11-28: `sprite-env services` cannot change a service's env after create; runtime values go in `~/dealbot/.env` (dotenvy, service dir `~/dealbot`), edited with `just sprite-env`.
+- 2026-11-28: Telegram photo downloads (`/file/bot<token>/…`) can't go through the Custom API connector (its template puts `/bot{token}` first), so listings are extracted from the caption text; photos are kept as `file_id`s and re-sent by id.

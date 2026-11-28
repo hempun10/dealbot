@@ -11,7 +11,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | `DEALBOT_LISTEN` | `127.0.0.1:3002` | used | Address to bind. On the Sprite: `0.0.0.0:8080` |
 | `DEALBOT_DATABASE_PATH` | `data/dealbot.sqlite` | used | SQLite file |
 | `DEALBOT_TYPESAFE_BASE` | — | step 3 | Gateway URL of the TypeSafe connector |
-| `DEALBOT_OPENAI_BASE` | — | step 2 | Gateway URL of the OpenAI connector (writer model) |
+| `DEALBOT_OPENAI_BASE` | — | used | Gateway URL of the OpenAI connector (writer model) |
 | `DEALBOT_PINECONE_BASE` | — | step 5 | Gateway URL of the Pinecone connector (index host, see the spec §7.3) |
 | `DEALBOT_TELEGRAM_BASE` | — | used | Gateway URL of the Telegram Custom API connector |
 | `DEALBOT_SELLER_TELEGRAM_ID` | — | used | Seller's numeric Telegram user id (the step 1 echo bot replies with yours) |
@@ -38,6 +38,7 @@ connector page into the matching `DEALBOT_*_BASE` variable.
 | --- | --- |
 | Telegram webhook (sets base + secret in `~/dealbot/.env`, registers the webhook) | `just telegram-webhook` |
 | Set a value in `~/dealbot/.env` and restart | `just sprite-env DEALBOT_SELLER_TELEGRAM_ID=123` |
+| Seed the shop profile on the Sprite | `just sprite-seed` |
 | Service log | `just logs` (`/.sprite/logs/services/app.log`) |
 | Service state | `sprite exec -s dealbot -- sprite-env services get app` |
 | Database | `sprite exec -s dealbot -- sqlite3 /home/sprite/dealbot/data/dealbot.sqlite` |

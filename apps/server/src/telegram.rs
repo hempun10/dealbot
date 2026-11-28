@@ -10,7 +10,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use dealbot_platform::TelegramConfig;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde_json::json;
 use sqlx::SqlitePool;
 
 use crate::AppState;
@@ -34,17 +35,46 @@ impl Telegram {
     }
 
     pub async fn send_message(&self, chat_id: i64, text: &str) -> anyhow::Result<()> {
+        self.call("sendMessage", json!({ "chat_id": chat_id, "text": text }))
+            .await
+    }
+
+    /// `caption` is cut to Telegram's 1024-character limit.
+    pub async fn send_photo(
+        &self,
+        chat_id: i64,
+        file_id: &str,
+        caption: &str,
+    ) -> anyhow::Result<()> {
+        let caption: String = caption.chars().take(1024).collect();
+        self.call(
+            "sendPhoto",
+            json!({ "chat_id": chat_id, "photo": file_id, "caption": caption }),
+        )
+        .await
+    }
+
+    /// "typing…" in the chat while the writer model works.
+    pub async fn typing(&self, chat_id: i64) -> anyhow::Result<()> {
+        self.call(
+            "sendChatAction",
+            json!({ "chat_id": chat_id, "action": "typing" }),
+        )
+        .await
+    }
+
+    async fn call(&self, method: &str, body: serde_json::Value) -> anyhow::Result<()> {
         let response: ApiResponse = self
             .http
-            .post(format!("{}/sendMessage", self.base))
-            .json(&SendMessage { chat_id, text })
+            .post(format!("{}/{method}", self.base))
+            .json(&body)
             .send()
             .await?
             .json()
             .await?;
         if !response.ok {
             bail!(
-                "sendMessage failed: {}",
+                "{method} failed: {}",
                 response.description.unwrap_or_default()
             );
         }
@@ -64,6 +94,16 @@ pub struct Message {
     pub chat: Chat,
     pub from: Option<User>,
     pub text: Option<String>,
+    pub caption: Option<String>,
+    /// Sizes of one photo, smallest first.
+    #[serde(default)]
+    pub photo: Vec<PhotoSize>,
+    pub media_group_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PhotoSize {
+    pub file_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -74,12 +114,6 @@ pub struct Chat {
 #[derive(Debug, Deserialize)]
 pub struct User {
     pub id: i64,
-}
-
-#[derive(Serialize)]
-struct SendMessage<'a> {
-    chat_id: i64,
-    text: &'a str,
 }
 
 #[derive(Deserialize)]
@@ -133,25 +167,26 @@ async fn first_time(db: &SqlitePool, update_id: i64) -> sqlx::Result<bool> {
     Ok(result.rows_affected() == 1)
 }
 
-/// Step 1: echo the text and tell the sender their Telegram id, which the seller needs for
-/// `DEALBOT_SELLER_TELEGRAM_ID`.
+/// The seller's messages go to the seller flow. Buyers get a holding reply until step 3.
 async fn handle(state: &AppState, telegram: &Telegram, update: Update) -> anyhow::Result<()> {
     let Some(message) = update.message else {
         return Ok(());
     };
-    let Some(text) = message.text else {
-        return Ok(());
-    };
-    let from = message.from.map(|user| user.id);
-    let role = match (from, state.seller_telegram_id) {
-        (Some(id), Some(seller)) if id == seller => "seller",
-        (_, Some(_)) => "buyer",
-        (_, None) => "unknown (DEALBOT_SELLER_TELEGRAM_ID is not set)",
-    };
-    tracing::info!(chat = message.chat.id, from = ?from, role, "Telegram message");
-    let id = from.map_or_else(|| "unknown".to_owned(), |id| id.to_string());
-    let reply = format!("echo: {text}\n\nyour Telegram id: {id}\nrole: {role}");
-    telegram.send_message(message.chat.id, &reply).await
+    let from = message.from.as_ref().map(|user| user.id);
+    let is_seller = from.is_some() && from == state.seller_telegram_id;
+    tracing::info!(chat = message.chat.id, from = ?from, is_seller, "Telegram message");
+    if is_seller {
+        return crate::seller::handle(state, telegram, &message).await;
+    }
+    if message.text.is_some() {
+        telegram
+            .send_message(
+                message.chat.id,
+                "Hi! 👋 Thanks for your message. The shop will reply soon.",
+            )
+            .await?;
+    }
+    Ok(())
 }
 
 /// Compares in time independent of where the first difference is.

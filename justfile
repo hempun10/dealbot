@@ -61,6 +61,10 @@ sprite-env +pairs:
 telegram-webhook connector="KOkkRYoIA9OkGvPwjb744A":
     sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh telegram-webhook "https://api.sprites.dev/v1/gateway/custom_api/{{connector}}" "$(sprite info -s {{sprite}} | sed -n 's/^URL: //p')"
 
+# Apply scripts/seed.sql to the Sprite's database.
+sprite-seed:
+    sprite exec -s {{sprite}} --stdin -- sqlite3 /home/sprite/dealbot/data/dealbot.sqlite < scripts/seed.sql
+
 logs:
     sprite exec -s {{sprite}} -- tail -f /.sprite/logs/services/app.log
 

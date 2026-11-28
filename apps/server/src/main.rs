@@ -1,32 +1,60 @@
-use axum::{Router, extract::State, http::StatusCode, routing::get};
+mod telegram;
+
+use axum::{
+    Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
 use dealbot_platform::{Config, database};
 use sqlx::SqlitePool;
 use tracing_subscriber::EnvFilter;
 
+/// Shared by every route. Cheap to clone (pool and client are reference-counted).
+#[derive(Clone)]
+pub struct AppState {
+    pub db: SqlitePool,
+    pub telegram: Option<telegram::Telegram>,
+    pub seller_telegram_id: Option<i64>,
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let config = Config::from_env()?;
-    let db = database::open(&config.database_path).await?;
+    let state = AppState {
+        db: database::open(&config.database_path).await?,
+        telegram: config
+            .telegram
+            .as_ref()
+            .map(telegram::Telegram::new)
+            .transpose()?,
+        seller_telegram_id: config.seller_telegram_id,
+    };
+    if state.telegram.is_none() {
+        tracing::warn!("Telegram is not configured: /webhook/telegram answers 404");
+    }
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     tracing::info!(listen = %config.listen, database = %config.database_path.display(), "dealbot listening");
-    axum::serve(listener, router(db))
+    axum::serve(listener, router(state))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())
 }
 
-fn router(db: SqlitePool) -> Router {
+fn router(state: AppState) -> Router {
     Router::new()
         .route("/health/live", get(|| async { "ok" }))
         .route("/health/ready", get(ready))
-        .with_state(db)
+        .route("/webhook/telegram", post(telegram::webhook))
+        .with_state(state)
 }
 
-async fn ready(State(db): State<SqlitePool>) -> StatusCode {
-    match sqlx::query("SELECT 1").execute(&db).await {
+async fn ready(State(state): State<AppState>) -> StatusCode {
+    match sqlx::query("SELECT 1").execute(&state.db).await {
         Ok(_) => StatusCode::OK,
         Err(error) => {
             tracing::error!(%error, "database not ready");

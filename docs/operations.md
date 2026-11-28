@@ -2,8 +2,9 @@
 
 ## Configuration
 
-Dealbot reads configuration only from `DEALBOT_*` environment variables (on the Sprite: the service's `--env`; locally:
-`.env.local`, loaded by `just`). None of them is a provider credential: credentials live in Fly connectors.
+Dealbot reads configuration only from `DEALBOT_*` environment variables (on the Sprite: the service's `--env`
+plus `~/dealbot/.env`, which the binary loads at start, is not in git and survives deploys; locally: `.env.local`,
+loaded by `just`). None of them is a provider credential: credentials live in Fly connectors.
 
 | Variable | Default | Status | Meaning |
 | --- | --- | --- | --- |
@@ -12,9 +13,9 @@ Dealbot reads configuration only from `DEALBOT_*` environment variables (on the 
 | `DEALBOT_TYPESAFE_BASE` | — | step 3 | Gateway URL of the TypeSafe connector |
 | `DEALBOT_OPENAI_BASE` | — | step 2 | Gateway URL of the OpenAI connector (writer model) |
 | `DEALBOT_PINECONE_BASE` | — | step 5 | Gateway URL of the Pinecone connector (index host, see the spec §7.3) |
-| `DEALBOT_TELEGRAM_BASE` | — | step 1 | Gateway URL of the Telegram Custom API connector |
-| `DEALBOT_SELLER_TELEGRAM_ID` | — | step 1 | Seller's numeric Telegram user id |
-| `DEALBOT_TELEGRAM_WEBHOOK_SECRET` | — | step 1 | Random string; Telegram sends it in `X-Telegram-Bot-Api-Secret-Token` |
+| `DEALBOT_TELEGRAM_BASE` | — | used | Gateway URL of the Telegram Custom API connector |
+| `DEALBOT_SELLER_TELEGRAM_ID` | — | used | Seller's numeric Telegram user id (the step 1 echo bot replies with yours) |
+| `DEALBOT_TELEGRAM_WEBHOOK_SECRET` | — | used | 16–256 chars `A-Za-z0-9_-`; Telegram sends it in `X-Telegram-Bot-Api-Secret-Token`. Set both Telegram variables or neither |
 | `DEALBOT_TICK_TOKEN` | — | step 6 | Bearer token for `POST /tick` |
 | `DEALBOT_DASHBOARD_TOKEN` | — | step 7 | Token for `/dashboard` |
 | `RUST_LOG` | `info` | used | Log filter |
@@ -35,6 +36,8 @@ connector page into the matching `DEALBOT_*_BASE` variable.
 
 | Task | Command |
 | --- | --- |
+| Telegram webhook (sets base + secret in `~/dealbot/.env`, registers the webhook) | `just telegram-webhook` |
+| Set a value in `~/dealbot/.env` and restart | `just sprite-env DEALBOT_SELLER_TELEGRAM_ID=123` |
 | Service log | `just logs` (`/.sprite/logs/services/app.log`) |
 | Service state | `sprite exec -s dealbot -- sprite-env services get app` |
 | Database | `sprite exec -s dealbot -- sqlite3 /home/sprite/dealbot/data/dealbot.sqlite` |

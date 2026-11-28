@@ -1,30 +1,85 @@
 use std::{env, net::SocketAddr, path::PathBuf};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 
 /// Dealbot reads its configuration only from `DEALBOT_*` environment variables
-/// (list: docs/operations.md#configuration).
+/// (list: docs/operations.md#configuration). The binary also loads `.env` from its working
+/// directory first (on the Sprite: `~/dealbot/.env`, not in git).
 #[derive(Debug, Clone)]
 pub struct Config {
     pub listen: SocketAddr,
     pub database_path: PathBuf,
+    pub telegram: Option<TelegramConfig>,
+    pub seller_telegram_id: Option<i64>,
+}
+
+/// The Telegram connector's gateway URL and the secret Telegram sends with every webhook call.
+#[derive(Debug, Clone)]
+pub struct TelegramConfig {
+    pub base: String,
+    pub webhook_secret: String,
 }
 
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
-        let listen = var_or("DEALBOT_LISTEN", "127.0.0.1:3002");
+        let listen = var("DEALBOT_LISTEN").unwrap_or_else(|| "127.0.0.1:3002".into());
+        let telegram = match (
+            var("DEALBOT_TELEGRAM_BASE"),
+            var("DEALBOT_TELEGRAM_WEBHOOK_SECRET"),
+        ) {
+            (None, None) => None,
+            (Some(base), Some(webhook_secret)) if valid_secret(&webhook_secret) => {
+                Some(TelegramConfig {
+                    base: base.trim_end_matches('/').to_owned(),
+                    webhook_secret,
+                })
+            }
+            _ => bail!(
+                "set both DEALBOT_TELEGRAM_BASE and DEALBOT_TELEGRAM_WEBHOOK_SECRET \
+                 (16 to 256 characters: letters, digits, _ and -)"
+            ),
+        };
+        let seller_telegram_id = var("DEALBOT_SELLER_TELEGRAM_ID")
+            .map(|id| {
+                id.parse().with_context(|| {
+                    format!("DEALBOT_SELLER_TELEGRAM_ID is '{id}', expected a number")
+                })
+            })
+            .transpose()?;
         Ok(Self {
             listen: listen
                 .parse()
                 .with_context(|| format!("DEALBOT_LISTEN is '{listen}', expected host:port"))?,
-            database_path: var_or("DEALBOT_DATABASE_PATH", "data/dealbot.sqlite").into(),
+            database_path: var("DEALBOT_DATABASE_PATH")
+                .unwrap_or_else(|| "data/dealbot.sqlite".into())
+                .into(),
+            telegram,
+            seller_telegram_id,
         })
     }
 }
 
-fn var_or(name: &str, default: &str) -> String {
-    env::var(name)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| default.to_owned())
+/// Telegram accepts 1 to 256 characters of A-Z, a-z, 0-9, _ and -; we require at least 16.
+fn valid_secret(secret: &str) -> bool {
+    (16..=256).contains(&secret.len())
+        && secret
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn var(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_secret;
+
+    #[test]
+    fn webhook_secret_rules() {
+        assert!(valid_secret(&"a1_-".repeat(4)));
+        assert!(!valid_secret("short"));
+        assert!(!valid_secret(&"x".repeat(257)));
+        assert!(!valid_secret("has space in it, sixteen+"));
+    }
 }

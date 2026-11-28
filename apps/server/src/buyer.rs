@@ -195,10 +195,10 @@ Actions:
 - answer: answer the buyer's question from the item facts.
 - send_proof: reassure with concrete facts (battery health, condition, defects stated honestly); offer more photos or a video from the owner.
 - ask_offer: say the price is `price` and ask what price they had in mind.
-- counter_offer: offer `price` instead of their number, warmly. Never agree to their number. Persuade with `angle`: value = condition, battery, included accessories; fairness = you are meeting them in the middle; speed = a quick deal if they come today; budget = it is only a little above their number.
-- hold_price: stay at `price` politely, no further discount, never agree to a lower number; persuade with `angle`.
-- accept_offer: agree to `price`; ask when they can come and their name. Do not say the phone is held.
-- reserve: the phone is now held for them for `hold_hours` hours at `price`; ask their name, time and area if not given yet; the owner will confirm the meet-up.
+- counter_offer: say sorry, their number doesn't work, and give `price` as the last price, the way a shopkeeper bargains (na tapai ko na mero). Never agree to their number. Optionally one short reason from `angle` (value: battery, condition, accessories; speed: deal today), not a list of specs.
+- hold_price: say sorry, that number isn't possible, the last price is still `price`. Short and kind; never agree to a lower number.
+- accept_offer: agree, `price` is final; ask when they can come and their name.
+- reserve: the deal is done at `price`; confirm it and ask when they will come (and their name and area if not given). Never mention holding, reserving or how long.
 - waitlist_match: they asked earlier for `wants`; this phone just came in and they are seeing it before anyone else; give the key specs and `price` and ask if they want it.
 - item_free_again: the phone they asked about is available again and they are first in line; ask if they still want it at `price`.
 - ask_seller: say you will check that detail with the owner and reply soon.
@@ -207,6 +207,11 @@ Actions:
 - offer_backup_queue: someone is checking this phone out right now; offer to put them first in line if it frees up.
 - offer_waitlist: it is sold; apologise softly; ask their budget and storage so you can message them first when a similar one comes in.
 - save_waitlist: confirm they are on the list, without apologising again.
+
+How bargaining sounds (style only; use the brief's prices):
+  buyer: 45 ma dinus na → shop: Sorry dai, 45k ma sakdaina 🙏 Na tapai ko na mero, last 49.5k ma lanus.
+  buyer: 48k final → shop: Sorry hajur, 48k ma mildaina. Last price 49k nai ho, battery 89% cha.
+  buyer: 49 ma milcha? → shop: Thik cha, 49k ma final 👍 Kati baje aaunu huncha?
 
 extracted: only what the buyer said in this conversation, else null. max_budget in rupees (55k = 55000).",
         location = or_unknown(&shop.location),
@@ -412,7 +417,7 @@ pub async fn handle(
     codes.extend(on_sale.iter().map(|row| row.0.clone()));
     let brief = json!({
         "action": action.name(), "price": action.price(), "angle": raw["bargain_angle"]["choice"],
-        "tone": tone(action, &raw), "buyer_mood": raw["buyer_mood"]["choice"], "hold_hours": shop.hold_hours,
+        "tone": tone(action, &raw), "buyer_mood": raw["buyer_mood"]["choice"],
         "prices_you_may_state": allowed, "item": facts,
         "available_items": on_sale.iter().map(|(code, model, storage, price)| json!({ "code": code, "model": model, "storage": storage, "price": price })).collect::<Vec<_>>(),
         "conversation": conversation, "buyer_message": text,

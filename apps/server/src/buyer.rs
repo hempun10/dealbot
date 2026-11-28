@@ -353,7 +353,10 @@ pub async fn handle(
         .as_ref()
         .map_or(FALLBACK, |written| written.reply.as_str());
     tracing::info!(buyer_id, %reply, "reply");
-    telegram.send_message(chat, reply).await?;
+    // A buyer who blocked the bot still gets the decision recorded.
+    if let Err(error) = telegram.send_message(chat, reply).await {
+        tracing::warn!(error = %format!("{error:#}"), buyer_id, "could not send the reply");
+    }
     let extracted = written.as_ref().map(|written| written.extracted.clone());
     sqlx::query(
         "INSERT INTO messages (buyer_id, item_id, direction, text, raw) VALUES (?, ?, 'out', ?, ?)",

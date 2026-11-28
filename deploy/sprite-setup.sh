@@ -16,5 +16,5 @@ run 'sprite-env services get app >/dev/null 2>&1 || sprite-env services create a
   --cmd "$HOME/dealbot/target/release/dealbot" --dir "$HOME/dealbot" \
   --env "DEALBOT_LISTEN=0.0.0.0:8080,DEALBOT_DATABASE_PATH=$HOME/dealbot/data/dealbot.sqlite,RUST_LOG=info" \
   --http-port 8080'
-sprite url update -s "$name" --auth public
+sprite config update -s "$name" --url-auth public
 SPRITE="$name" deploy/deploy.sh

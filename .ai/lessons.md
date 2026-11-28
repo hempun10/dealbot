@@ -10,7 +10,7 @@ Add one dated line when something surprised you. Newest at the bottom of each se
   costs compute otherwise (2026-11-28).
 - Connector calls only work from inside a Sprite: the gateway identifies the caller by Fly's request signature, not by a
   token (2026-11-28).
-- Both `sprite config update --url-auth public` and `sprite url update --auth public` exist (2026-11-28).
+- `sprite url` is deprecated in the CLI (2026-11-03 build): use `sprite config update --url-auth public` and `sprite info` for the URL (2026-11-28).
 - The repo is private, so the Sprite cannot `git clone` it. Deploys pipe `git archive HEAD` into `sprite exec --stdin` instead (2026-11-28).
 
 ## Jev

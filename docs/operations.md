@@ -40,4 +40,4 @@ connector page into the matching `DEALBOT_*_BASE` variable.
 | Database | `sprite exec -s dealbot -- sqlite3 /home/sprite/dealbot/data/dealbot.sqlite` |
 | Snapshot | `just checkpoint` |
 | Roll back | `sprite restore -s dealbot <checkpoint>` |
-| URL and auth | `sprite url -s dealbot` |
+| URL and auth | `sprite info -s dealbot` |

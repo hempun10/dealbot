@@ -21,6 +21,8 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 ## Matching and replies
 
 - The Pinecone connector proxies the data plane too: `<gateway>/indexes/<index name>/records/...` reaches the index host, so no second connector is needed. Upsert is NDJSON (`application/x-ndjson`), header `X-Pinecone-API-Version: 2025-04` (2026-11-28).
+- Jev match wording matters: "would this buyer want this phone?" gave 0.59 for an iPhone 12/13 128GB wish vs a 13 Pro 256GB within budget. Saying that the same or a better model (newer, Pro, more storage) within budget counts, and another brand or a lower model does not, gave 0.95, with Samsung, 14 Pro Max-only and over-budget wishes all ≤ 0.18 (2026-11-28).
+- Pinecone e5 scored a Samsung S22 wish 0.82 against an iPhone 13 Pro: similarity only finds candidates, Jev decides (2026-11-28).
 - Jev checks many waitlist candidates in one request: one Noul question per candidate, keyed `wl_<id>`, all candidates in `state` (2026-11-28).
 
 - gpt-4.1-mini (switched for speed) writes noticeably rougher romanized Nepali than gpt-5.4-mini, invented "a new iPhone is coming soon" once, and turns took 4.1–5.7 s vs 4.5–6.8 s, so the speed gain is small (2026-11-28).

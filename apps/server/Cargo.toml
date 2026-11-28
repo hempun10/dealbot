@@ -1,0 +1,19 @@
+[package]
+name = "dealbot-server"
+description = "HTTP server: webhooks, tick, dashboard, and the production binary."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "dealbot"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+dealbot = { path = "../../crates/dealbot" }
+dealbot-platform = { path = "../../crates/platform" }
+sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "net"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

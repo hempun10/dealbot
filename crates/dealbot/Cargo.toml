@@ -1,0 +1,7 @@
+[package]
+name = "dealbot"
+description = "Domain rules: items, offers, decisions policy. No HTTP, no SQL."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

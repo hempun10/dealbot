@@ -1,0 +1,26 @@
+[workspace]
+members = ["apps/server", "crates/dealbot", "crates/platform"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+
+# Dev builds: line numbers only for our crates, no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Build scripts and proc macros (serde, sqlx) run faster when optimized.
+[profile.dev.build-override]
+opt-level = 3
+
+# SQLite is compiled from source; optimized, it keeps tests fast.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
+# One small binary for the Sprite.
+[profile.release]
+strip = true

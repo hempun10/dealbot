@@ -1,0 +1,9 @@
+[package]
+name = "dealbot-platform"
+description = "Infrastructure: configuration, SQLite, migrations."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio", "migrate"] }

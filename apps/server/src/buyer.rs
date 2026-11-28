@@ -31,25 +31,25 @@ macro_rules! select_item {
 }
 
 #[derive(sqlx::FromRow)]
-struct Item {
-    id: i64,
-    code: String,
-    model: String,
-    brand: Option<String>,
-    storage: Option<String>,
-    battery: Option<String>,
-    condition: Option<String>,
-    defects: String,
-    price: i64,
-    floor_price: Option<i64>,
-    status: String,
-    reserved_by: Option<i64>,
-    extra_facts: String,
+pub(crate) struct Item {
+    pub(crate) id: i64,
+    pub(crate) code: String,
+    pub(crate) model: String,
+    pub(crate) brand: Option<String>,
+    pub(crate) storage: Option<String>,
+    pub(crate) battery: Option<String>,
+    pub(crate) condition: Option<String>,
+    pub(crate) defects: String,
+    pub(crate) price: i64,
+    pub(crate) floor_price: Option<i64>,
+    pub(crate) status: String,
+    pub(crate) reserved_by: Option<i64>,
+    pub(crate) extra_facts: String,
 }
 
 impl Item {
     /// What buyers, Jev and the writer may know. No floor price.
-    fn public_facts(&self) -> Value {
+    pub(crate) fn public_facts(&self) -> Value {
         json!({
             "code": self.code, "model": self.model, "brand": self.brand, "storage": self.storage,
             "battery_health": self.battery, "condition": self.condition,
@@ -199,6 +199,7 @@ Actions:
 - hold_price: stay at `price` politely, no further discount, never agree to a lower number; persuade with `angle`.
 - accept_offer: agree to `price`; ask when they can come and their name. Do not say the phone is held.
 - reserve: the phone is now held for them for `hold_hours` hours at `price`; ask their name, time and area if not given yet; the owner will confirm the meet-up.
+- waitlist_match: they asked earlier for `wants`; this phone just came in and they are seeing it before anyone else; give the key specs and `price` and ask if they want it.
 - item_free_again: the phone they asked about is available again and they are first in line; ask if they still want it at `price`.
 - ask_seller: say you will check that detail with the owner and reply soon.
 - hand_to_seller: say the owner will reply personally soon.
@@ -212,6 +213,13 @@ extracted: only what the buyer said in this conversation, else null. max_budget 
         payment = or_unknown(&shop.payment),
         warranty = or_unknown(&shop.warranty),
     )
+}
+
+pub(crate) async fn load_item(db: &SqlitePool, id: i64) -> sqlx::Result<Item> {
+    sqlx::query_as(select_item!("WHERE id = ?"))
+        .bind(id)
+        .fetch_one(db)
+        .await
 }
 
 async fn load_shop(db: &SqlitePool) -> sqlx::Result<Shop> {
@@ -477,12 +485,19 @@ pub async fn handle(
     if action == Action::SaveWaitlist {
         let wants = said("wants_text").unwrap_or_else(|| text.to_owned());
         let budget = extracted.as_ref().and_then(|e| e["max_budget"].as_i64());
-        sqlx::query("INSERT INTO waitlist (buyer_id, wants_text, max_budget) VALUES (?, ?, ?)")
-            .bind(buyer_id)
-            .bind(&wants)
-            .bind(budget)
-            .execute(db)
-            .await?;
+        let waitlist_id: i64 = sqlx::query_scalar(
+            "INSERT INTO waitlist (buyer_id, wants_text, max_budget) VALUES (?, ?, ?) RETURNING id",
+        )
+        .bind(buyer_id)
+        .bind(&wants)
+        .bind(budget)
+        .fetch_one(db)
+        .await?;
+        if let Err(error) =
+            crate::waitlist::index_entry(state, waitlist_id, buyer_id, &wants, budget).await
+        {
+            tracing::error!(error = %format!("{error:#}"), waitlist_id, "could not index the waitlist entry");
+        }
         sqlx::query("UPDATE buyers SET wants_text = ? WHERE id = ?")
             .bind(&wants)
             .bind(buyer_id)
@@ -667,12 +682,13 @@ pub async fn relay_seller_answer(
 
 /// A message the buyer didn't ask for: the phone is free again, or it sold and we offer the
 /// waitlist. In quiet hours it becomes a follow-up row that `/tick` sends later. True when sent now.
-async fn reach_out(
+pub(crate) async fn reach_out(
     state: &AppState,
     telegram: &Telegram,
     buyer_id: i64,
     item_id: i64,
     action: &str,
+    extra: Value,
 ) -> anyhow::Result<bool> {
     let db = &state.db;
     let shop = load_shop(db).await?;
@@ -697,12 +713,18 @@ async fn reach_out(
         .bind(buyer_id)
         .fetch_one(db)
         .await?;
-    let brief = json!({
+    let mut brief = json!({
         "action": action, "price": item.price,
         "tone": if action == "offer_waitlist" { "soft_apologetic" } else { "warm" },
         "prices_you_may_state": [item.price], "item": item.public_facts(),
         "conversation": conversation(db, buyer_id).await?, "buyer_message": null,
     });
+    if let Value::Object(extra) = extra {
+        brief
+            .as_object_mut()
+            .expect("brief is an object")
+            .extend(extra);
+    }
     let floor = item
         .floor_price
         .unwrap_or_else(|| policy::default_floor(item.price, shop.bargain_pct));
@@ -767,7 +789,16 @@ pub async fn item_released(
     .bind(buyer_id)
     .execute(&state.db)
     .await?;
-    if let Err(error) = reach_out(state, telegram, buyer_id, item_id, "item_free_again").await {
+    if let Err(error) = reach_out(
+        state,
+        telegram,
+        buyer_id,
+        item_id,
+        "item_free_again",
+        Value::Null,
+    )
+    .await
+    {
         tracing::error!(error = %format!("{error:#}"), buyer_id, "could not tell the next buyer");
     }
     Ok(Some(name.unwrap_or_else(|| "the next buyer".into())))
@@ -799,7 +830,16 @@ pub async fn item_sold(
     .execute(db)
     .await?;
     for &buyer_id in &waiting {
-        if let Err(error) = reach_out(state, telegram, buyer_id, item_id, "offer_waitlist").await {
+        if let Err(error) = reach_out(
+            state,
+            telegram,
+            buyer_id,
+            item_id,
+            "offer_waitlist",
+            Value::Null,
+        )
+        .await
+        {
             tracing::error!(error = %format!("{error:#}"), buyer_id, "could not tell a waiting buyer");
         }
     }

@@ -20,6 +20,9 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 
 ## Matching and replies
 
+- The Pinecone connector proxies the data plane too: `<gateway>/indexes/<index name>/records/...` reaches the index host, so no second connector is needed. Upsert is NDJSON (`application/x-ndjson`), header `X-Pinecone-API-Version: 2025-04` (2026-11-28).
+- Jev checks many waitlist candidates in one request: one Noul question per candidate, keyed `wl_<id>`, all candidates in `state` (2026-11-28).
+
 - gpt-4.1-mini (switched for speed) writes noticeably rougher romanized Nepali than gpt-5.4-mini, invented "a new iPhone is coming soon" once, and turns took 4.1–5.7 s vs 4.5–6.8 s, so the speed gain is small (2026-11-28).
 - The writer said "I'm holding it for you" on a plain accepted offer. An accepted offer from a ready buyer now becomes a real hold (`policy::READY`), and accept_offer is told not to claim a hold (2026-11-28).
 

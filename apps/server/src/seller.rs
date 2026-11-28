@@ -88,7 +88,7 @@ pub async fn handle(
     let db = &state.db;
     let reply = match command::parse(text) {
         Command::Listing => return create_listing(state, telegram, chat, text, photo).await,
-        Command::Post => post(db).await?,
+        Command::Post => post(state, telegram).await?,
         Command::Discard => match sqlx::query("DELETE FROM items WHERE status = 'draft'")
             .execute(db)
             .await?
@@ -218,7 +218,9 @@ async fn create_listing(
     }
 }
 
-async fn post(db: &SqlitePool) -> anyhow::Result<String> {
+/// Publishes the draft, then checks the waitlist for buyers who want a phone like it.
+async fn post(state: &AppState, telegram: &Telegram) -> anyhow::Result<String> {
+    let db = &state.db;
     let draft: Option<(String, String)> =
         sqlx::query_as("SELECT code, COALESCE(caption, '') FROM items WHERE status = 'draft'")
             .fetch_optional(db)
@@ -226,12 +228,22 @@ async fn post(db: &SqlitePool) -> anyhow::Result<String> {
     let Some((code, caption)) = draft else {
         return Ok("There is no draft. Send a phone to list first.".to_owned());
     };
-    Ok(match transition(db, &code, ItemStatus::Available).await? {
-        Ok(_) => format!(
-            "#{code} is live ✅ Buyers can ask about it now.\n\nCaption for your posts:\n#{code} {caption}"
-        ),
-        Err(problem) => problem,
-    })
+    let item_id = match transition(db, &code, ItemStatus::Available).await? {
+        Ok(item_id) => item_id,
+        Err(problem) => return Ok(problem),
+    };
+    let mut reply = format!(
+        "#{code} is live ✅ Buyers can ask about it now.\n\nCaption for your posts:\n#{code} {caption}"
+    );
+    match crate::waitlist::match_new_item(state, telegram, item_id).await {
+        Ok(Some(summary)) => reply += &format!("\n\n{summary}"),
+        Ok(None) => {}
+        Err(error) => {
+            tracing::error!(error = %format!("{error:#}"), item_id, "waitlist matching failed");
+            reply += "\n\nI couldn't check the waitlist this time.";
+        }
+    }
+    Ok(reply)
 }
 
 async fn list(db: &SqlitePool) -> anyhow::Result<String> {

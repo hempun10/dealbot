@@ -2,6 +2,7 @@ mod buyer;
 mod providers;
 mod seller;
 mod telegram;
+mod waitlist;
 
 use axum::{
     Router,
@@ -21,6 +22,7 @@ pub struct AppState {
     pub seller_telegram_id: Option<i64>,
     pub writer: Option<providers::writer::Writer>,
     pub jev: Option<providers::jev::Jev>,
+    pub pinecone: Option<providers::pinecone::Pinecone>,
 }
 
 #[tokio::main]
@@ -47,6 +49,11 @@ async fn main() -> anyhow::Result<()> {
             .typesafe_base
             .as_deref()
             .map(providers::jev::Jev::new)
+            .transpose()?,
+        pinecone: config
+            .pinecone_base
+            .as_deref()
+            .map(providers::pinecone::Pinecone::new)
             .transpose()?,
     };
     if state.telegram.is_none() {

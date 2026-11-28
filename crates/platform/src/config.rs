@@ -15,6 +15,8 @@ pub struct Config {
     pub openai_base: Option<String>,
     /// Gateway URL of the TypeSafe connector (Jev).
     pub typesafe_base: Option<String>,
+    /// Gateway URL of the Pinecone connector (the index is reached at `<base>/indexes/dealbot-waitlist`).
+    pub pinecone_base: Option<String>,
 }
 
 /// The Telegram connector's gateway URL and the secret Telegram sends with every webhook call.
@@ -62,6 +64,8 @@ impl Config {
             openai_base: var("DEALBOT_OPENAI_BASE")
                 .map(|base| base.trim_end_matches('/').to_owned()),
             typesafe_base: var("DEALBOT_TYPESAFE_BASE")
+                .map(|base| base.trim_end_matches('/').to_owned()),
+            pinecone_base: var("DEALBOT_PINECONE_BASE")
                 .map(|base| base.trim_end_matches('/').to_owned()),
         })
     }

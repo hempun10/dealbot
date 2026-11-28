@@ -1,4 +1,4 @@
-//! The writer model: OpenAI `gpt-4.1-mini` through the OpenAI connector, Responses API with strict
+//! The writer model: OpenAI `gpt-5.4-mini` through the OpenAI connector, Responses API with strict
 //! JSON Schema output. It writes text and extracts fields; it never decides what to do.
 
 use std::time::Duration;
@@ -7,8 +7,8 @@ use anyhow::{Context, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-/// gpt-4.1-mini: 1.6 s per reply from the Sprite (gpt-5.4-mini: 2.2 s plus slower retries).
-pub const MODEL: &str = "gpt-4.1-mini";
+/// gpt-5.4-mini: better romanized Nepali than gpt-4.1-mini, which was barely faster per turn (see .ai/lessons.md).
+pub const MODEL: &str = "gpt-5.4-mini";
 
 #[derive(Clone)]
 pub struct Writer {

@@ -12,7 +12,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | `DEALBOT_DATABASE_PATH` | `data/dealbot.sqlite` | used | SQLite file |
 | `DEALBOT_TYPESAFE_BASE` | — | used | Gateway URL of the TypeSafe connector |
 | `DEALBOT_OPENAI_BASE` | — | used | Gateway URL of the OpenAI connector (writer model) |
-| `DEALBOT_PINECONE_BASE` | — | step 5 | Gateway URL of the Pinecone connector (index host, see the spec §7.3) |
+| `DEALBOT_PINECONE_BASE` | — | used | Gateway URL of the Pinecone connector. The index `dealbot-waitlist` (integrated `multilingual-e5-large`, field `wants_text`, aws us-east-1) is reached at `<base>/indexes/dealbot-waitlist/…` |
 | `DEALBOT_TELEGRAM_BASE` | — | used | Gateway URL of the Telegram Custom API connector |
 | `DEALBOT_SELLER_TELEGRAM_ID` | — | used | Seller's numeric Telegram user id (the step 1 echo bot replies with yours) |
 | `DEALBOT_TELEGRAM_WEBHOOK_SECRET` | — | used | 16–256 chars `A-Za-z0-9_-`; Telegram sends it in `X-Telegram-Bot-Api-Secret-Token`. Set both Telegram variables or neither |
@@ -25,7 +25,7 @@ loaded by `just`). None of them is a provider credential: credentials live in Fl
 | Connector | Credential | Access policy |
 | --- | --- | --- |
 | TypeSafe AI | Your TypeSafe API key | Name prefix `dealbot` |
-| OpenAI | Your OpenAI API key (writer model `gpt-4.1-mini`; Anthropic can replace it later) | Name prefix `dealbot` |
+| OpenAI | Your OpenAI API key (writer model `gpt-5.4-mini`; Anthropic can replace it later) | Name prefix `dealbot` |
 | Pinecone | Your Pinecone API key | Name prefix `dealbot` |
 | Custom API "telegram" | Base URL `https://api.telegram.org`, auth method URL path, template `/bot{token}` | Name prefix `dealbot` |
 

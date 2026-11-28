@@ -50,7 +50,7 @@
 | DB | **SQLite** via **sqlx** (runtime queries, embedded migrations) | WAL, busy timeout, foreign keys set in `SqliteConnectOptions` |
 | Serialization | **serde** / **serde_json**; **schemars** for Claude structured-output schemas | |
 | Decisions | **Jev** via `reqwest` to `POST /v1/systemone` (gateway) | No Rust SDK: small serde types for request/answers |
-| Writer (LLM) | **OpenAI `gpt-4.1-mini`** via `reqwest` to `POST /v1/responses` (OpenAI connector), strict `json_schema` output | Hackathon choice (no Anthropic key yet); Claude (§7.1) can replace it |
+| Writer (LLM) | **OpenAI `gpt-5.4-mini`** via `reqwest` to `POST /v1/responses` (OpenAI connector), strict `json_schema` output | Hackathon choice (no Anthropic key yet); Claude (§7.1) can replace it |
 | Vectors | **Pinecone** integrated-embedding index, model `multilingual-e5-large`, REST via `reqwest` | Handles mixed-language "wants" text |
 | Telegram | `reqwest` to the Bot API through the Custom API connector | **teloxide** if the token must live on the Sprite (§5.4) |
 | Dashboard | **askama** template + SSE, no frontend framework | Full state on load |
@@ -265,7 +265,7 @@ Thresholds live in one `crates/dealbot/src/policy.rs` constants block (tune duri
 
 ## 7. Writer model, Pinecone
 
-> **Hackathon build:** the writer is OpenAI `gpt-4.1-mini` (Responses API, `text.format` = strict `json_schema` for `{ reply, extracted }`), through the OpenAI connector. Measured from the Sprite: 1.6 s per reply (gpt-5.4-mini: 2.2 s); Jev 0.3–0.6 s. Everything below about prompts, the JSON brief, extraction and the guard applies unchanged; only the transport differs. The Claude settings are kept for when an Anthropic key is added.
+> **Hackathon build:** the writer is OpenAI `gpt-5.4-mini` (Responses API, `reasoning.effort: "low"`, `text.format` = strict `json_schema` for `{ reply, extracted }`), through the OpenAI connector. Measured from the Sprite: 2.2 s per reply (gpt-4.1-mini 1.6 s, but rougher Nepali); Jev 0.3–0.6 s. Everything below about prompts, the JSON brief, extraction and the guard applies unchanged; only the transport differs. The Claude settings are kept for when an Anthropic key is added.
 
 ### 7.1 Claude — writing replies
 - No official Rust SDK: `reqwest` + serde types for the Messages API request/response fields we use.

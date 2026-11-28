@@ -12,6 +12,12 @@ pub const STEP: i64 = 500;
 pub const MAX_COUNTERS: u32 = 2;
 /// A Noul answer at or above this counts as yes.
 pub const YES: f64 = 0.6;
+/// Waitlist matching: Pinecone similarity below this is clearly unrelated (e5 scores sit high; calibrate on real data).
+pub const MATCH_MIN_SCORE: f64 = 0.6;
+/// Jev's yes for "would this buyer want this phone?" needed to message them.
+pub const MATCH_JEV_YES: f64 = 0.7;
+/// Waitlist budgets down to this share of the price still match (buyers bargain).
+pub const MATCH_BUDGET_SHARE: f64 = 0.95;
 /// Jev intent score (0 to 4) at which an agreed buyer gets a hold.
 pub const READY: f64 = 3.5;
 /// Offers below this share of the asking price get no concession.

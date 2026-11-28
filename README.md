@@ -7,7 +7,7 @@ arrives. Built for Fly.io **Hacksgiving**; runs on one Sprite.
 ```text
 Buyers / seller (Telegram) ──► Sprite: dealbot (Rust, SQLite)
                                    ├─ Jev (TypeSafe AI)  decides: buyer type, intent, next step, follow-up
-                                   ├─ OpenAI (gpt-4.1-mini) writes the reply in the seller's tone
+                                   ├─ OpenAI (gpt-5.4-mini) writes the reply in the seller's tone
                                    └─ Pinecone           matches the waitlist to new stock
                                all through Sprites connectors: no secrets on the machine
 ```

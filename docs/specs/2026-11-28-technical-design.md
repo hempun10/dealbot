@@ -39,7 +39,7 @@
 - **One process, one DB file.** No queue, no Redis, no separate worker.
 - **Jev decides, Claude talks, code enforces.** Every buyer turn = one Jev call (all questions in parallel) + at most one Claude call. Code applies the policy (thresholds, guardrails, state transitions).
 - **Sprite sleeps when idle.** Webhooks wake it (0.1–2 s). Nothing relies on in-process timers; all scheduled work is rows in the DB processed by `/tick`.
-- **Dashboard = full state on load, SSE for deltas.** `GET /dashboard` renders the current DB state server-side, so a refresh or a reconnect after a cold boot never shows an empty panel. The browser's `EventSource` reconnects on its own. An open SSE tab keeps the Sprite awake (open TCP connections count as activity), which is good during the demo; close it afterwards to stop compute billing.
+- **Dashboard = full state on load, SSE for deltas.** `GET /api/state` returns the whole current DB state and the stream starts with a `ready` event that reloads it, so a refresh or a reconnect after a cold boot never shows an empty panel. The generated SSE client reconnects on its own. An open SSE tab keeps the Sprite awake (open TCP connections count as activity), which is good during the demo; close it afterwards to stop compute billing.
 
 ## 2. Stack
 
@@ -53,7 +53,7 @@
 | Writer (LLM) | **OpenAI `gpt-5.4-mini`** via `reqwest` to `POST /v1/responses` (OpenAI connector), strict `json_schema` output | Hackathon choice (no Anthropic key yet); Claude (§7.1) can replace it |
 | Vectors | **Pinecone** integrated-embedding index, model `multilingual-e5-large`, REST via `reqwest` | Handles mixed-language "wants" text |
 | Telegram | `reqwest` to the Bot API through the Custom API connector | **teloxide** if the token must live on the Sprite (§5.4) |
-| Dashboard | **askama** template + SSE, no frontend framework | Full state on load |
+| Dashboard | **React 19** (Vite, Tailwind 4, shadcn base-nova, TanStack Query) in `apps/web`, embedded in the binary; typed client generated from **utoipa** OpenAPI by **hey-api** | Full state on load + SSE |
 | Logs | **tracing** + `tracing-subscriber` (`RUST_LOG`) | Service log at `/.sprite/logs/services/app.log` |
 | Tasks | **just** | `just dev / test / check / deploy` |
 | Scheduler | `POST /tick` (dashboard button P0; GitHub cron P1) | Wakes the Sprite |

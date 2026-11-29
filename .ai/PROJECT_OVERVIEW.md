@@ -25,7 +25,7 @@ Tick an item when it works on the Sprite, not only locally.
 - [x] Step 0: connectors tested from the Sprite (Telegram getMe, Jev 0.3 s, OpenAI gpt-5.4-mini 2.2 s)
 - [x] Step 1: Sprite service, public URL, Telegram webhook echo through the gateway
 - [x] Step 1b: `just seed` shop profile + tone examples
-- [ ] Step 2: seller listing (photos + text → fields + caption in one writer call), commands
+- [x] Step 2: seller listing (photos + text → fields + caption in one writer call), commands
 - [x] Step 3: buyer pipeline (Jev → policy → writer → guard → send), decisions stored; Jev-guided bargaining, mood and reply tone
 - [x] Step 4: reservations, backup queue, soft sold reply, two-turn waitlist capture
 - [x] Step 5: Pinecone waitlist + Jev confirmation + match messages

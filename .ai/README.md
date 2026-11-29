@@ -5,7 +5,8 @@ Fast start for a new maintainer and their AI agent. Read in order before changin
 1. [`PROJECT_OVERVIEW.md`](./PROJECT_OVERVIEW.md): product, current state, P0 checklist.
 2. [`ARCHITECTURE.md`](./ARCHITECTURE.md): crates, request flow, persistence, security.
 3. [`DEVELOPMENT.md`](./DEVELOPMENT.md): setup, commands, checks, deploy.
-4. [`lessons.md`](./lessons.md): mistakes and surprises already met.
+4. [`UI_CONVENTIONS.md`](./UI_CONVENTIONS.md): dashboard look and code style.
+5. [`lessons.md`](./lessons.md): mistakes and surprises already met.
 
 Specs (the source of truth for behaviour):
 
@@ -15,15 +16,15 @@ Specs (the source of truth for behaviour):
 
 ## Current status in one paragraph
 
-Workspace skeleton: the `dealbot` binary starts, opens SQLite (WAL, busy timeout, foreign keys), runs the initial
-migration (all tables of the technical design §8) and serves `/health/live` and `/health/ready`. The domain crate has the
-item state machine and the money-amount parser with tests. No provider, webhook or dashboard code yet: next is build
-step 1 (Telegram webhook through the Sprites gateway).
+The P0 pipeline runs on the Sprite: seller listing over Telegram, buyer replies (Jev → policy → writer → guard),
+bargaining, reservations, backup queue, waitlist with Pinecone + Jev matching, and `/tick` for holds and follow-ups.
+The dashboard (`apps/web`, served at `/dashboard`) shows the full state with live updates. Left: step 8 (checkpoint,
+demo video, post, submission). See the checklist in `PROJECT_OVERVIEW.md`.
 
 ## First commands
 
 ```bash
-just setup     # toolchain + first build
-just dev       # http://127.0.0.1:3002/health/ready
-just check     # fmt, clippy, tests
+just setup     # bun install, dashboard build, cargo build
+just dev       # server :3002 + dashboard :3003/dashboard/
+just check     # web build/lint/tests, api-check, fmt, clippy, tests
 ```

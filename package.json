@@ -1,0 +1,7 @@
+{
+  "name": "dealbot",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ]
+}

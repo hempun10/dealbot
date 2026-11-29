@@ -20,6 +20,7 @@ use crate::AppState;
 pub struct Telegram {
     http: reqwest::Client,
     base: String,
+    file_base: Option<String>,
     webhook_secret: String,
 }
 
@@ -30,6 +31,7 @@ impl Telegram {
                 .timeout(Duration::from_secs(15))
                 .build()?,
             base: config.base.clone(),
+            file_base: config.file_base.clone(),
             webhook_secret: config.webhook_secret.clone(),
         })
     }
@@ -58,6 +60,24 @@ impl Telegram {
         )
         .await?;
         Ok(())
+    }
+
+    /// Downloads a photo by file id (`getFile`, then the file connector). None: no file connector configured.
+    pub async fn download(&self, file_id: &str) -> anyhow::Result<Option<Bytes>> {
+        let Some(file_base) = &self.file_base else {
+            return Ok(None);
+        };
+        let file = self.call("getFile", json!({ "file_id": file_id })).await?;
+        let path = file["file_path"]
+            .as_str()
+            .context("getFile returned no file_path")?;
+        let response = self
+            .http
+            .get(format!("{file_base}/{path}"))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(Some(response.bytes().await?))
     }
 
     /// "typing…" in the chat while the writer model works.

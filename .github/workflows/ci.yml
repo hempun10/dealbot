@@ -13,6 +13,17 @@ jobs:
       # rustup reads rust-toolchain.toml and installs the pinned toolchain with clippy and rustfmt.
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # The server embeds apps/web/dist, so the web build comes first.
+      - run: bun run build
+        working-directory: apps/web
+      - run: bun run lint
+        working-directory: apps/web
+      - run: bun run test
+        working-directory: apps/web
+      - uses: extractions/setup-just@v3
+      - run: just api-check
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

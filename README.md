@@ -27,6 +27,7 @@ Deploy: [`deploy/README.md`](deploy/README.md).
 | Path | Content |
 | --- | --- |
 | `apps/server` | Axum server and the `dealbot` binary |
+| `apps/web` | Seller dashboard (React, embedded in the binary at `/dashboard`) |
 | `crates/dealbot` | Domain rules: items, money amounts, decision policy, reply guard |
 | `crates/platform` | Configuration, SQLite, migrations |
 | `deploy/` | Sprite setup, deploy and smoke scripts |

@@ -1,4 +1,5 @@
 mod buyer;
+mod dashboard;
 mod providers;
 mod seller;
 mod telegram;
@@ -25,10 +26,18 @@ pub struct AppState {
     pub jev: Option<providers::jev::Jev>,
     pub pinecone: Option<providers::pinecone::Pinecone>,
     pub tick_token: Option<String>,
+    pub dashboard_token: Option<String>,
+    /// "Something changed" pings for open dashboards (SSE).
+    pub events: tokio::sync::broadcast::Sender<()>,
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("openapi") {
+        use utoipa::OpenApi;
+        println!("{}", dashboard::ApiDoc::openapi().to_pretty_json()?);
+        return Ok(());
+    }
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
@@ -58,6 +67,8 @@ async fn main() -> anyhow::Result<()> {
             .map(providers::pinecone::Pinecone::new)
             .transpose()?,
         tick_token: config.tick_token.clone(),
+        dashboard_token: config.dashboard_token.clone(),
+        events: tokio::sync::broadcast::channel(16).0,
     };
     if state.telegram.is_none() {
         tracing::warn!("Telegram is not configured: /webhook/telegram answers 404");
@@ -76,6 +87,14 @@ fn router(state: AppState) -> Router {
         .route("/health/ready", get(ready))
         .route("/webhook/telegram", post(telegram::webhook))
         .route("/tick", post(tick::route))
+        .route(
+            "/",
+            get(|| async { axum::response::Redirect::to("/dashboard/") }),
+        )
+        .route("/dashboard", get(dashboard::web))
+        .route("/dashboard/", get(dashboard::web))
+        .route("/dashboard/{*path}", get(dashboard::web))
+        .merge(dashboard::api(state.clone()))
         .with_state(state)
 }
 

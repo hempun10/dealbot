@@ -15,6 +15,10 @@ One Cargo workspace, one-way dependencies:
   depend on Axum, SQLx, Tokio or any HTTP client. Every rule is a plain function with plain tests.
 - `crates/platform`: configuration, SQLite setup, migrations.
 - `apps/server`: Axum routes, SQL repositories, provider clients (Jev, Claude, Pinecone, Telegram), the `dealbot` binary.
+- `apps/web`: the seller dashboard (React 19, Vite, Tailwind 4, shadcn base-nova, TanStack Query; Bun workspace). The
+  server embeds `apps/web/dist` at compile time and serves it at `/dashboard`. Its API client in `src/api/generated` is
+  generated from the server's utoipa description: after changing a dashboard route or type, run `just api` and commit
+  the result; never edit generated files. UI rules: [`.ai/UI_CONVENTIONS.md`](.ai/UI_CONVENTIONS.md).
 
 Dealbot reads configuration only from `DEALBOT_*` environment variables. A new variable goes into
 `crates/platform/src/config.rs`, [`docs/operations.md#configuration`](docs/operations.md#configuration) and `.env.example`
@@ -78,10 +82,11 @@ These are product requirements, not style. A change that weakens one needs the u
 
 ## Tests and checks
 
-- `just test` runs `cargo test --workspace` (seconds). Run it after every change.
-- Before you hand work back, run `just check` (`cargo fmt --check`, Clippy with `-D warnings`, tests). Fix new warnings.
+- `just test` runs `cargo test --workspace` and the web tests (`bun test`, seconds). Run it after every change.
+- Before you hand work back, run `just check` (web build + oxlint + tests, `just api-check`, `cargo fmt --check`,
+  Clippy with `-D warnings`, tests). Fix new warnings.
 - Domain rules get table tests in their own module. Do not add test frameworks.
-- Local dev server: `just dev` on `127.0.0.1:3002`. Use ports 3002+ only (4000s and 5174 are taken on this machine).
+- Local dev: `just dev` runs the server on `127.0.0.1:3002` and the dashboard dev server on `127.0.0.1:3003/dashboard/`. Use ports 3002+ only (4000s and 5174 are taken on this machine).
 
 ## Change files
 

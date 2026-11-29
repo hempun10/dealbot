@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{AppState, buyer, telegram::Telegram};
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Serialize, utoipa::ToSchema)]
 pub struct Summary {
     pub holds_prompted: u32,
     pub sent: u32,
@@ -26,12 +26,10 @@ pub async fn route(
     let (Some(token), Some(telegram)) = (&state.tick_token, &state.telegram) else {
         return Err(StatusCode::NOT_FOUND);
     };
-    let given = headers
-        .get(AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .unwrap_or_default();
-    if !crate::telegram::same_secret(given.as_bytes(), token.as_bytes()) {
+    if !crate::telegram::same_secret(
+        bearer(&headers).unwrap_or_default().as_bytes(),
+        token.as_bytes(),
+    ) {
         return Err(StatusCode::UNAUTHORIZED);
     }
     run(&state, telegram).await.map(Json).map_err(|error| {
@@ -40,7 +38,22 @@ pub async fn route(
     })
 }
 
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+}
+
+/// Runs scheduled work, then tells open dashboards to reload (every webhook ends here too).
 pub async fn run(state: &AppState, telegram: &Telegram) -> anyhow::Result<Summary> {
+    let summary = run_due(state, telegram).await;
+    // No receiver (no open dashboard) is not an error.
+    let _ = state.events.send(());
+    summary
+}
+
+async fn run_due(state: &AppState, telegram: &Telegram) -> anyhow::Result<Summary> {
     let db = &state.db;
     let mut summary = Summary::default();
 

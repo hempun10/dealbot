@@ -44,6 +44,14 @@ Add one dated line when something surprised you. Newest at the bottom of each se
 - A reply guard that rejects "any number not in the facts" blocks "5pm" and "iPhone 13". Check only money-like amounts
   (`dealbot::money::amounts`) and foreign item codes (2026-11-28).
 
+## Dashboard
+
+- SQLite drops the JSON subtype when a `json_object`/`json_group_array` result passes through a scalar subquery, so the
+  outer `json_object` embeds it as a string. Wrap each subquery in `json(...)` (2026-11-29).
+- Axum 0.8: `/dashboard/{*path}` does not match `/dashboard/`; that path needs its own route (2026-11-29).
+- Jev score answers run from 0 to the last criterion (5 criteria: 0–4), with `legend` and `probabilities` keyed by index;
+  Noul answers are only `{ type, noul }` (2026-11-29).
+
 ## Telegram
 
 - There is no Telegram connector: use a Custom API connector with base URL `https://api.telegram.org`, `auth_method: url_path` and `auth_url_path_template: /bot{token}`. Never put the token in the base URL: that field is returned in plain text by the Sprites API (2026-11-28).
@@ -54,3 +62,4 @@ Add one dated line when something surprised you. Newest at the bottom of each se
   number (2026-11-28).
 - 2026-11-28: `sprite-env services` cannot change a service's env after create; runtime values go in `~/dealbot/.env` (dotenvy, service dir `~/dealbot`), edited with `just sprite-env`.
 - 2026-11-28: Telegram photo downloads (`/file/bot<token>/…`) can't go through the Custom API connector (its template puts `/bot{token}` first), so listings are extracted from the caption text; photos are kept as `file_id`s and re-sent by id.
+- 2026-11-29: Photo downloads do work through a **second** Custom API connector with base URL `https://api.telegram.org/file` (same `/bot{token}` template): `getFile` on the main connector, then GET `<files gateway>/<file_path>`. Telegram answers `application/octet-stream`, so the dashboard sets `image/jpeg` itself.

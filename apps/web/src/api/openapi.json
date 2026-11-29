@@ -1,0 +1,1226 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Dealbot dashboard API",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same origin as the dashboard"
+    }
+  ],
+  "paths": {
+    "/api/buyers/{id}": {
+      "put": {
+        "tags": [],
+        "summary": "Sets a buyer's labels and notes.",
+        "operationId": "updateBuyer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Buyer id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buyers/{id}/conversation": {
+      "get": {
+        "tags": [],
+        "summary": "One buyer's conversation: the latest 300 messages and decisions, oldest first.",
+        "operationId": "getConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Buyer id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "tags": [],
+        "summary": "`ready` on connect, then one `changed` event whenever a webhook, tick or dashboard edit finishes; the page reloads\non each (a reconnect after a cold boot catches up that way).",
+        "operationId": "getEvents",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/items/{code}": {
+      "put": {
+        "tags": [],
+        "summary": "Edits an item's facts and prices. Buyers get the new facts from their next message on.",
+        "operationId": "updateItem",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "Item code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/items/{code}/expire-hold": {
+      "post": {
+        "tags": [],
+        "summary": "Demo shortcut: ends a hold now and runs the tick, so the seller gets the \"did they come?\" prompt.",
+        "operationId": "expireHold",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "Item code, e.g. P001",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "409": {
+            "description": "The item is not reserved"
+          }
+        }
+      }
+    },
+    "/api/items/{code}/photos/{index}": {
+      "get": {
+        "tags": [],
+        "summary": "A listing photo (JPEG) from Telegram. 404 when the item has no such photo or no file connector is configured.",
+        "operationId": "getItemPhoto",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "Item code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "description": "Photo number, from 0",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/shop": {
+      "put": {
+        "tags": [],
+        "summary": "Saves the shop profile and selling rules.",
+        "operationId": "updateShop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "tags": [],
+        "summary": "Everything the dashboard lists.",
+        "operationId": "getState",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "No dashboard token configured"
+          }
+        }
+      }
+    },
+    "/api/tick": {
+      "post": {
+        "tags": [],
+        "summary": "Runs scheduled work now (hold prompts, due follow-ups).",
+        "operationId": "runTick",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Buyer": {
+        "type": "object",
+        "required": [
+          "id",
+          "channel",
+          "labels",
+          "created_at",
+          "needs_you",
+          "waitlisted"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "telegram, instagram or whatsapp"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "last_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_message_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "needs_you": {
+            "type": "boolean",
+            "description": "An alert about this buyer waits for the seller"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seriousness": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Jev's intent score (0 to 4)"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Jev's buyer_type choice"
+          },
+          "waitlisted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BuyerUpdate": {
+        "type": "object",
+        "description": "The seller's labels and notes on a buyer.",
+        "required": [
+          "labels"
+        ],
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 10 labels, 1 to 24 characters each, e.g. \"prospect\""
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "description": "One buyer's messages (oldest first) and the decisions taken on them.",
+        "required": [
+          "messages",
+          "decisions"
+        ],
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            }
+          }
+        }
+      },
+      "DashboardState": {
+        "type": "object",
+        "description": "Times are unix seconds. Money is whole rupees.",
+        "required": [
+          "now",
+          "items",
+          "buyers",
+          "decisions",
+          "matches",
+          "waitlist",
+          "escalations",
+          "followups"
+        ],
+        "properties": {
+          "buyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Buyer"
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "description": "The 50 latest decisions, newest first."
+          },
+          "escalations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Escalation"
+            }
+          },
+          "followups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Followup"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            }
+          },
+          "now": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shop": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Shop"
+              }
+            ]
+          },
+          "waitlist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaitlistEntry"
+            }
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "buyer_id",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "answers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Jev's answers by question name (absent for messages the shop started)",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JevAnswer"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "buyer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The buyer message this decision answered (none for messages the shop started)"
+          },
+          "price_quoted": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Escalation": {
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "kind",
+          "question",
+          "created_at"
+        ],
+        "properties": {
+          "buyer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "question, handoff or deal"
+          },
+          "question": {
+            "type": "string"
+          }
+        }
+      },
+      "Followup": {
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "kind",
+          "due_at",
+          "attempt"
+        ],
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "buyer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "due_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "code",
+          "model",
+          "defects",
+          "photo_count",
+          "price",
+          "status",
+          "hold_prompted",
+          "interested",
+          "created_at"
+        ],
+        "properties": {
+          "battery": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "defects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "floor_price": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "hold_prompted": {
+            "type": "boolean"
+          },
+          "hold_until": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "interested": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Buyers who wrote about this item"
+          },
+          "model": {
+            "type": "string"
+          },
+          "photo_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reserved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reserved_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sold_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, available, reserved or sold"
+          },
+          "storage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ItemUpdate": {
+        "type": "object",
+        "description": "An item's listing facts and prices. The status changes only through the seller's Telegram commands.",
+        "required": [
+          "model",
+          "defects",
+          "price"
+        ],
+        "properties": {
+          "battery": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "floor_price": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "model": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "storage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "JevAnswer": {
+        "type": "object",
+        "description": "One Jev answer: a choice, a score or a yes probability (noul).",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "legend": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Score answers: criterion index -> label",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "noul": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "probabilities": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "type": {
+            "type": "string",
+            "description": "choice, score or noul"
+          }
+        }
+      },
+      "Match": {
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "wants",
+          "item",
+          "model"
+        ],
+        "properties": {
+          "buyer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item": {
+            "type": "string"
+          },
+          "jev_yes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Jev's yes probability that the buyer wants this item"
+          },
+          "max_budget": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "model": {
+            "type": "string"
+          },
+          "notified_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Pinecone similarity"
+          },
+          "wants": {
+            "type": "string"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "text",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "direction": {
+            "type": "string",
+            "description": "in (from the buyer) or out (from the shop)"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Shop": {
+        "type": "object",
+        "required": [
+          "name",
+          "bargain_pct",
+          "hold_hours",
+          "quiet_start",
+          "quiet_end",
+          "timezone"
+        ],
+        "properties": {
+          "bargain_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Most the bot comes down from the asking price when an item has no floor price, in percent."
+          },
+          "hold_hours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "payment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quiet_end": {
+            "type": "string"
+          },
+          "quiet_start": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "warranty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ShopUpdate": {
+        "type": "object",
+        "description": "The shop profile and selling rules.",
+        "required": [
+          "name",
+          "bargain_pct",
+          "hold_hours",
+          "quiet_start",
+          "quiet_end"
+        ],
+        "properties": {
+          "bargain_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "0 to 50"
+          },
+          "hold_hours": {
+            "type": "integer",
+            "format": "int64",
+            "description": "1 to 72"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "payment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quiet_end": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "quiet_start": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "warranty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "required": [
+          "holds_prompted",
+          "sent",
+          "skipped"
+        ],
+        "properties": {
+          "holds_prompted": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "WaitlistEntry": {
+        "type": "object",
+        "required": [
+          "buyer_id",
+          "wants",
+          "created_at"
+        ],
+        "properties": {
+          "buyer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_budget": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "wants": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "token": []
+    }
+  ]
+}

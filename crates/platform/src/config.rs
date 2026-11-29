@@ -19,6 +19,8 @@ pub struct Config {
     pub pinecone_base: Option<String>,
     /// Bearer token for `POST /tick` (16+ characters); without it the route answers 404.
     pub tick_token: Option<String>,
+    /// Token for the dashboard API (`/api/*`); without it those routes answer 404.
+    pub dashboard_token: Option<String>,
 }
 
 /// The Telegram connector's gateway URL and the secret Telegram sends with every webhook call.
@@ -26,6 +28,9 @@ pub struct Config {
 pub struct TelegramConfig {
     pub base: String,
     pub webhook_secret: String,
+    /// Gateway URL of a second Custom API connector with base URL `https://api.telegram.org/file` (photo downloads for
+    /// the dashboard). Optional: without it the dashboard shows no photos.
+    pub file_base: Option<String>,
 }
 
 impl Config {
@@ -40,6 +45,8 @@ impl Config {
                 Some(TelegramConfig {
                     base: base.trim_end_matches('/').to_owned(),
                     webhook_secret,
+                    file_base: var("DEALBOT_TELEGRAM_FILE_BASE")
+                        .map(|base| base.trim_end_matches('/').to_owned()),
                 })
             }
             _ => bail!(
@@ -69,14 +76,8 @@ impl Config {
                 .map(|base| base.trim_end_matches('/').to_owned()),
             pinecone_base: var("DEALBOT_PINECONE_BASE")
                 .map(|base| base.trim_end_matches('/').to_owned()),
-            tick_token: match var("DEALBOT_TICK_TOKEN") {
-                Some(token) if !valid_secret(&token) => {
-                    bail!(
-                        "DEALBOT_TICK_TOKEN must be 16 to 256 characters: letters, digits, _ and -"
-                    )
-                }
-                token => token,
-            },
+            tick_token: token("DEALBOT_TICK_TOKEN")?,
+            dashboard_token: token("DEALBOT_DASHBOARD_TOKEN")?,
         })
     }
 }
@@ -87,6 +88,15 @@ fn valid_secret(secret: &str) -> bool {
         && secret
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn token(name: &str) -> anyhow::Result<Option<String>> {
+    match var(name) {
+        Some(token) if !valid_secret(&token) => {
+            bail!("{name} must be 16 to 256 characters: letters, digits, _ and -")
+        }
+        token => Ok(token),
+    }
 }
 
 fn var(name: &str) -> Option<String> {

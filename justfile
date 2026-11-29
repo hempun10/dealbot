@@ -10,19 +10,52 @@ default:
 setup:
     cargo --version
     just --version
+    bun --version
+    bun install --frozen-lockfile
+    just web-build
     cargo build --workspace
 
-# Run the server on 127.0.0.1:3002 (DEALBOT_LISTEN overrides it).
+# Server on 127.0.0.1:3002 and the dashboard with hot reload on http://127.0.0.1:3003/dashboard/ (proxies /api).
 dev:
-    cargo run -p dealbot-server
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'kill 0' EXIT
+    cargo run -p dealbot-server &
+    (cd apps/web && bun run dev) &
+    wait
+
+# Build the dashboard into apps/web/dist; the server embeds it at compile time.
+web-build:
+    cd apps/web && bun run build
 
 test:
     cargo test --workspace
+    cd apps/web && bun run test
 
 check:
+    just web-build
+    cd apps/web && bun run lint
+    cd apps/web && bun run test
+    just api-check
     cargo fmt --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
+
+# Regenerate the dashboard's typed API client from the server's OpenAPI description.
+api:
+    cargo run -q -p dealbot-server -- openapi > apps/web/src/api/openapi.json
+    cd apps/web && bun run api:generate
+
+# Fails when the committed OpenAPI file or generated client is out of date (run `just api`).
+api-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cargo run -q -p dealbot-server -- openapi > "$tmp/openapi.json"
+    diff -u apps/web/src/api/openapi.json "$tmp/openapi.json"
+    (cd apps/web && bun run scripts/generate-api.ts "$tmp/openapi.json" "$tmp/generated")
+    diff -ru apps/web/src/api/generated "$tmp/generated"
 
 fmt:
     cargo fmt
@@ -65,6 +98,15 @@ telegram-webhook connector="KOkkRYoIA9OkGvPwjb744A":
 sprite-tick-token:
     sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh ensure-secret DEALBOT_TICK_TOKEN
     sprite exec -s {{sprite}} --no-stdin -- sprite-env services restart app --no-stream
+
+# Create DEALBOT_DASHBOARD_TOKEN on the Sprite if missing (it stays there), then restart.
+sprite-dashboard-token:
+    sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh ensure-secret DEALBOT_DASHBOARD_TOKEN
+    sprite exec -s {{sprite}} --no-stdin -- sprite-env services restart app --no-stream
+
+# Open the Sprite's dashboard signed in (the token rides in the URL fragment, which never reaches a server).
+dashboard:
+    open "$(sprite info -s {{sprite}} | sed -n 's/^URL: //p')/dashboard/#token=$(sprite exec -s {{sprite}} --no-stdin -- sed -n 's/^DEALBOT_DASHBOARD_TOKEN=//p' /home/sprite/dealbot/.env)"
 
 # Run scheduled work now (holds, follow-ups), from the Sprite with its own token.
 tick:

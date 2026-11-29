@@ -9,7 +9,8 @@ This file is the map; the spec is the territory.
 | --- | --- | --- |
 | `crates/dealbot` | `item` (state machine), `money` (amount parser), `policy` (Jev answers → action), `guard` (reply check) | Axum, SQLx, Tokio, reqwest |
 | `crates/platform` | `Config` (`DEALBOT_*`), `database::open` (WAL, busy timeout, foreign keys, migrations), `migrations/` | Axum, provider clients |
-| `apps/server` | Router, routes, repositories (SQL), providers (Jev, writer, Pinecone, Telegram), binary `dealbot` | — |
+| `apps/server` | Router, routes, repositories (SQL), providers (Jev, writer, Pinecone, Telegram), dashboard API + embedded web app, binary `dealbot` | — |
+| `apps/web` | Dashboard UI (React). Talks only to `/api/*` through the generated client (`src/api/generated`) | Server code |
 
 `main.rs` is the startup boundary: read config, open the database (runs migrations), bind, serve, shut down on
 SIGTERM (the Sprite runtime stops services with it) or Ctrl-C.

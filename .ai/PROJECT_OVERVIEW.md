@@ -30,7 +30,7 @@ Tick an item when it works on the Sprite, not only locally.
 - [x] Step 4: reservations, backup queue, soft sold reply, two-turn waitlist capture
 - [x] Step 5: Pinecone waitlist + Jev confirmation + match messages
 - [x] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button
-- [ ] Step 7: dashboard (full state on load + SSE, probability bars, match scores)
+- [x] Step 7: dashboard (Linear-style tables + sheets, live SSE, Jev bars, labels/notes, stock edit, settings, photos via telegram-files connector)
 - [ ] Step 8: checkpoint, demo video, social post, form
 
 ## Runtime shape

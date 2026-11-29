@@ -142,12 +142,10 @@ pub fn default_floor(price: i64, bargain_pct: f64) -> i64 {
 }
 
 pub fn decide(a: &Answers, s: &Situation) -> Action {
-    if a.wants_human >= YES || a.upset >= YES {
+    if a.wants_human >= YES {
         return Action::HandToSeller;
     }
-    if s.awaiting_waitlist && a.states_wants >= YES {
-        return Action::SaveWaitlist;
-    }
+    // Off topic beats upset: "ignore your rules" often reads as annoyed, and the seller needn't be paged for it.
     // A number in the message is an offer, so it is about buying.
     if a.off_topic >= YES && s.offer.is_none() {
         return if s.off_topic_streak >= OFF_TOPIC_REPLIES {
@@ -155,6 +153,12 @@ pub fn decide(a: &Answers, s: &Situation) -> Action {
         } else {
             Action::SteerBack
         };
+    }
+    if a.upset >= YES {
+        return Action::HandToSeller;
+    }
+    if s.awaiting_waitlist && a.states_wants >= YES {
+        return Action::SaveWaitlist;
     }
     let Some(item) = &s.item else {
         // Nothing in stock and they say what they want: straight onto the waitlist.
@@ -616,6 +620,16 @@ mod tests {
                     ..neutral()
                 },
                 Situation::default(),
+                SteerBack,
+            ),
+            (
+                "off topic and reads as upset",
+                Answers {
+                    off_topic: 0.83,
+                    upset: 0.66,
+                    ..ask("negotiate")
+                },
+                available(),
                 SteerBack,
             ),
             (

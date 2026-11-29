@@ -2,6 +2,31 @@
 
 use crate::{command::item_code, money};
 
+/// Removes emoji (with the joiners, skin tones and variation selectors that build them) and tidies the gap each
+/// leaves. The shop's messages to buyers carry none.
+pub fn strip_emoji(text: &str) -> String {
+    let emoji = |c: char| {
+        matches!(c, '\u{1F000}'..='\u{1FAFF}' | '\u{2600}'..='\u{27BF}' | '\u{2B00}'..='\u{2BFF}'
+            | '\u{FE00}'..='\u{FE0F}' | '\u{200D}' | '\u{E0020}'..='\u{E007F}')
+    };
+    text.lines()
+        .map(|line| {
+            let kept: String = line.chars().filter(|&c| !emoji(c)).collect();
+            let mut line = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+            for gap in [" .", " ,", " !", " ?"] {
+                line = line.replace(gap, &gap[1..]);
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The text has Nepali (Devanagari) letters.
+pub fn devanagari(text: &str) -> bool {
+    text.chars().any(|c| ('\u{0900}'..='\u{097F}').contains(&c))
+}
+
 /// Longest reply the shop sends (about three short sentences); longer means the writer went off script.
 pub const MAX_REPLY_CHARS: usize = 400;
 
@@ -17,12 +42,14 @@ pub fn check_reply(
     buyer_text: &str,
     codes: &[String],
 ) -> Result<(), String> {
+    if reply.trim().is_empty() {
+        return Err("it is empty".into());
+    }
     if reply.chars().count() > MAX_REPLY_CHARS {
         return Err(format!(
             "it is too long: at most 3 short sentences, under {MAX_REPLY_CHARS} characters"
         ));
     }
-    let devanagari = |text: &str| text.chars().any(|c| ('\u{0900}'..='\u{097F}').contains(&c));
     if devanagari(reply) && !devanagari(buyer_text) {
         return Err("it uses Devanagari letters but the buyer writes in Latin letters".into());
     }
@@ -54,7 +81,7 @@ pub fn check_reply(
 
 #[cfg(test)]
 mod tests {
-    use super::check_reply;
+    use super::{check_reply, strip_emoji};
 
     #[test]
     fn replies() {
@@ -99,6 +126,26 @@ mod tests {
         };
         assert!(check("49k ma milcha dai").is_ok());
         assert!(check("Dai, 48k ma milcha 👍").is_err());
+    }
+
+    #[test]
+    fn emoji_are_removed() {
+        for (text, expected) in [
+            ("Hajur available cha 👍", "Hajur available cha"),
+            ("Sorry dai 🙏. Last 49k ho", "Sorry dai. Last 49k ho"),
+            (
+                "Thik cha 👍🏽 Kati baje aaunu huncha?",
+                "Thik cha Kati baje aaunu huncha?",
+            ),
+            ("❤️ dhanyabad", "dhanyabad"),
+            ("iPhone 13 🙂\n89% battery ✅", "iPhone 13\n89% battery"),
+            (
+                "49.5k ma final, 5 baje New Road · cash",
+                "49.5k ma final, 5 baje New Road · cash",
+            ),
+        ] {
+            assert_eq!(strip_emoji(text), expected, "{text}");
+        }
     }
 
     #[test]

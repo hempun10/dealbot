@@ -21,8 +21,9 @@ Extract only what the note says. Use null or [] for anything it does not state; 
 price: the asking price in rupees as an integer (52k = 52000, 1.2 lakh = 120000).
 floor_price: the lowest price the seller will accept if the note gives one (lowest, last, min, final), else null.
 caption: a short post for buyers, 2 to 4 lines, in the seller's own voice and language mix (examples below).
-It states the asking price, the key specs and any defects honestly. It never mentions the lowest price or room to bargain.
-No hashtags; the shop adds the item code itself.";
+It states the asking price, the key specs and any defects honestly, using only facts the note gives: never add a condition
+(clean, like new, mint), accessories, warranty or any other claim the note does not state. It never mentions the lowest price or room to bargain.
+No hashtags and no emojis; the shop adds the item code itself.";
 
 #[derive(Debug, Deserialize)]
 struct Listing {
@@ -39,7 +40,13 @@ struct Listing {
     caption: String,
 }
 
-fn listing_schema() -> Value {
+/// `latin_only`: the seller wrote in Latin letters, so the caption buyers see may not contain Devanagari.
+fn listing_schema(latin_only: bool) -> Value {
+    let caption = if latin_only {
+        json!({ "type": "string", "pattern": format!("^[^{}-{}]*$", '\u{0900}', '\u{097F}') })
+    } else {
+        json!({ "type": "string" })
+    };
     let text = json!({ "type": ["string", "null"] });
     let list = json!({ "type": "array", "items": { "type": "string" } });
     json!({
@@ -55,7 +62,7 @@ fn listing_schema() -> Value {
             "defects": list, "accessories": list,
             "price": { "type": "integer" },
             "floor_price": { "type": ["integer", "null"] },
-            "caption": { "type": "string" },
+            "caption": caption,
         },
     })
 }
@@ -155,21 +162,40 @@ async fn create_listing(
     let instructions = format!(
         "{LISTING_INSTRUCTIONS}\n\nThe seller's past replies to buyers:\n{}",
         tone.iter()
-            .map(|t| format!("- {t}"))
+            .map(|t| format!("- {}", dealbot::guard::strip_emoji(t)))
             .collect::<Vec<_>>()
             .join("\n")
     );
-    let listing: Listing = writer
-        .json(&instructions, text, "listing", listing_schema())
-        .await?;
-    if let Err(problem) =
-        command::check_listing(text, listing.price, listing.floor_price, &listing.caption)
-    {
-        let reply = format!(
-            "Sorry, {problem}. Send the description again, e.g. \"iPhone 13, 128GB, 89% battery, 52k, lowest 48k\"."
-        );
-        return telegram.send_message(chat, &reply).await.map(drop);
-    }
+    // One retry that names the problem (a caption with the lowest price, a price the seller didn't write).
+    let mut input = text.to_owned();
+    let mut attempt = 0;
+    let listing = loop {
+        attempt += 1;
+        let mut listing: Listing = writer
+            .json(
+                &instructions,
+                &input,
+                "listing",
+                listing_schema(!dealbot::guard::devanagari(text)),
+            )
+            .await?;
+        listing.caption = dealbot::guard::strip_emoji(&listing.caption);
+        match command::check_listing(text, listing.price, listing.floor_price, &listing.caption) {
+            Ok(()) => break listing,
+            Err(problem) if attempt < 2 => {
+                tracing::warn!(%problem, "listing rejected; retrying");
+                input = format!(
+                    "{text}\n\n(Your previous answer was rejected because {problem}. Answer again without that.)"
+                );
+            }
+            Err(problem) => {
+                let reply = format!(
+                    "Sorry, {problem}. Send the description again, e.g. \"iPhone 13, 128GB, 89% battery, 52k, lowest 48k\"."
+                );
+                return telegram.send_message(chat, &reply).await.map(drop);
+            }
+        }
+    };
 
     // One draft at a time: a new description replaces the unposted one.
     let mut tx = state.db.begin().await?;

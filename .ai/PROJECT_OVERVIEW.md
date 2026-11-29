@@ -10,12 +10,10 @@ probabilities and confidence; low confidence goes to the seller instead of guess
 The seller manages everything from a private Telegram chat with the agent. Buyers use Telegram for the hackathon
 (Instagram and WhatsApp later).
 
-## Hackathon rules it must meet
+## Origin
 
-- Runs on a Fly.io **Sprite**, uses at least one **Sprites connector** (we use TypeSafe AI, OpenAI, Pinecone and a
-  Custom API connector for Telegram).
-- Built during Nov 23–29. Submission: code link, demo link, social post tagging @flydotio
-  ([`marketing/hackathon/submission.md`](../marketing/hackathon/submission.md)).
+Built for Fly.io Hacksgiving (Nov 23–29, 2026): a personal agent that runs on a Fly.io **Sprite** and uses Sprites
+connectors (TypeSafe AI, OpenAI, Pinecone and Custom API connectors for Telegram).
 
 ## P0 checklist (build log)
 
@@ -31,7 +29,7 @@ Tick an item when it works on the Sprite, not only locally.
 - [x] Step 5: Pinecone waitlist + Jev confirmation + match messages
 - [x] Step 6: `/tick` (hold expiry, follow-ups) + dashboard "Run tick" button
 - [x] Step 7: dashboard (Linear-style tables + sheets, live SSE, Jev bars, labels/notes, stock edit, settings, photos via telegram-files connector)
-- [ ] Step 8: checkpoint, demo video, social post, form
+- [x] Step 8: checkpoint, demo video, social post, form
 
 ## Runtime shape
 

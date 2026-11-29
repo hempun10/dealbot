@@ -90,8 +90,9 @@ sprite-env +pairs:
     sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh set-env {{pairs}}
     sprite exec -s {{sprite}} --no-stdin -- sprite-env services restart app --no-stream
 
-# Point the Telegram bot's webhook at this Sprite and create the webhook secret (connector id: docs/operations.md).
-telegram-webhook connector="KOkkRYoIA9OkGvPwjb744A":
+# Point the Telegram bot's webhook at this Sprite and create the webhook secret.
+# connector: the id of your Telegram Custom API connector (from its gateway URL, see docs/operations.md).
+telegram-webhook connector:
     sprite exec -s {{sprite}} --no-stdin --file deploy/remote.sh:/tmp/dealbot-remote.sh -- bash /tmp/dealbot-remote.sh telegram-webhook "https://api.sprites.dev/v1/gateway/custom_api/{{connector}}" "$(sprite info -s {{sprite}} | sed -n 's/^URL: //p')"
 
 # Create DEALBOT_TICK_TOKEN on the Sprite if missing (it stays there), then restart.

@@ -71,7 +71,7 @@ sprite exec -s dealbot -- sprite-env services create app \
   --env DEALBOT_LISTEN=0.0.0.0:8080,DEALBOT_DATABASE_PATH=/home/sprite/dealbot/data/dealbot.sqlite,RUST_LOG=info \
   --http-port 8080
 sprite config update -s dealbot --url-auth public
-sprite info -s dealbot                         # URL: https://dealbot-yj77.sprites.app
+sprite info -s dealbot                         # URL: https://dealbot-<org>.sprites.app
 ```
 After that, `just deploy` (committed HEAD → build on the Sprite → restart → smoke test). Migrations run at startup.
 
@@ -368,7 +368,7 @@ dealbot/
 ├─ crates/platform/  config.rs · database.rs · migrations/
 ├─ deploy/         sprite-setup.sh · deploy.sh · smoke.sh · README.md
 ├─ docs/           operations.md · specs/ (PRD, technical design)
-├─ marketing/      hackathon/submission.md (form, posts, demo shot list)
+├─ marketing/      demo script
 └─ scripts/        change.sh · seed.sql
 ```
 

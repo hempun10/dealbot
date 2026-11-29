@@ -17,8 +17,8 @@ Dealbot runs as one service on one Sprite. The Sprite builds the binary itself (
    service `app` (starts at boot, restarts on crash, wakes on HTTP), makes the URL public, then deploys.
 3. Add the connectors and set their gateway URLs on the service (see `docs/operations.md`), then `just deploy`.
 
-The repo is private: deploys stream the committed `HEAD` with `git archive | sprite exec --stdin`, so the Sprite needs
-no GitHub credentials. Layout on the Sprite: `~/dealbot/app` (source, replaced each deploy), `~/dealbot/target` (build
+Deploys stream the committed `HEAD` with `git archive | sprite exec --stdin`, so the Sprite needs no GitHub credentials
+(this also works for private forks). Layout on the Sprite: `~/dealbot/app` (source, replaced each deploy), `~/dealbot/target` (build
 cache), `~/dealbot/data` (SQLite, kept).
 
 > Check the CLI flags once with `sprite --help` / `sprite exec --help` if a command is refused.
@@ -31,9 +31,9 @@ just deploy    # committed HEAD → cargo build --release on the Sprite → rest
 
 Migrations run at startup, so a deploy needs no separate migration step.
 
-## Before recording the demo
+## Before a risky change
 
 ```bash
 just checkpoint                       # snapshot the whole Sprite
-sprite restore -s dealbot <checkpoint>   # if the recording breaks something
+sprite restore -s dealbot <checkpoint>   # roll back if it breaks something
 ```

@@ -2,6 +2,6 @@
 
 | Path | Content |
 | --- | --- |
-| `hackathon/submission.md` | Hacksgiving form answers, social post drafts, demo video script and shot list |
+| `demo-script.md` | Script and production plan of the demo video |
 
-Videos (`*.mp4`) are not in git: link them from the submission instead.
+The demo video project (`video/`) and the hackathon submission (`hackathon/`) are kept locally and are not in git.

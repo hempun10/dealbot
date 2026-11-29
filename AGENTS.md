@@ -2,10 +2,9 @@
 
 Read [`.ai/README.md`](.ai/README.md) first: it lists the project guides in order.
 
-Dealbot is a personal sales agent for one-off sellers (thrift phones first), built for Fly.io **Hacksgiving**.
-Deadline: **Sun 29 Nov 2026, 11:59 PM PT** (Mon 30 Nov, 1:44 PM NPT). Until the demo flow in
-[`docs/specs/2026-11-28-prd.md`](docs/specs/2026-11-28-prd.md) §11 works end to end, build only P0 requirements.
-Do not start P1/P2 work, refactors or "nice to have" changes unless the user asks.
+Dealbot is a personal sales agent for one-off sellers (thrift phones first), built for Fly.io **Hacksgiving**
+(Nov 2026). The P0 scope of [`docs/specs/2026-11-28-prd.md`](docs/specs/2026-11-28-prd.md) is done; P1/P2 there are
+the backlog. Keep changes small and focused: no refactors or "nice to have" changes beyond the task you were given.
 
 ## Workspace
 

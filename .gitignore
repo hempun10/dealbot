@@ -5,3 +5,6 @@
 .env.local
 *.sqlite
 *.sqlite-*
+# Local only: demo video project and hackathon submission
+/marketing/video/
+/marketing/hackathon/

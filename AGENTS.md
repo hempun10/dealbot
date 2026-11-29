@@ -48,6 +48,9 @@ These are product requirements, not style. A change that weakens one needs the u
 4. Max 2 follow-ups per buyer per item. "stop" turns off waitlist and follow-ups at once.
 5. No outgoing message to a buyer between quiet hours (`shop.quiet_start` to `quiet_end`), except replies to them.
 6. If asked whether it is a bot, the agent says it is the shop's assistant.
+7. Only phones and the deal. Jev's `off_topic` question → one `steer_back` line (no seller alert, no full specs in the
+   writer brief); after `OFF_TOPIC_REPLIES` in a row, no reply. More than `FLOOD_MESSAGES` in `FLOOD_WINDOW_SECS` → no
+   replies and no model calls, one seller alert. Group chats are ignored. Replies over `guard::MAX_REPLY_CHARS` are blocked.
 
 ## Connectors and secrets
 
@@ -101,6 +104,11 @@ scripts/change.sh --notes   # entries of the next release
 - The summary reads as one sentence after its heading (`Added …`, `Fixed …`), names the thing, not the file, and ends
   without a period. `Fixed` describes the bug, not the fix. A `--detail` says how it works now.
 - Tests, docs, refactors and tooling need no file.
+
+## Diagrams
+
+[`docs/architecture.md`](docs/architecture.md) holds Mermaid diagrams of every flow. A change to a flow (a new step,
+action, connector or item state) updates its diagram in the same commit.
 
 ## Lessons
 

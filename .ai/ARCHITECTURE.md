@@ -1,7 +1,8 @@
 # Architecture
 
 Details and rationale: [`docs/specs/2026-11-28-technical-design.md`](../docs/specs/2026-11-28-technical-design.md).
-This file is the map; the spec is the territory.
+This file is the map; the spec is the territory. Diagrams of every flow (DFD, sequences, item states):
+[`docs/architecture.md`](../docs/architecture.md).
 
 ## Crates
 

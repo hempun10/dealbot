@@ -146,6 +146,9 @@ pub struct PhotoSize {
 #[derive(Debug, Deserialize)]
 pub struct Chat {
     pub id: i64,
+    /// "private", "group", "supergroup" or "channel".
+    #[serde(rename = "type", default)]
+    pub kind: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -215,6 +218,11 @@ async fn handle(state: &AppState, telegram: &Telegram, update: Update) -> anyhow
     let Some(message) = update.message else {
         return Ok(());
     };
+    // Buyers and the seller talk to the bot one to one; ignore groups it was added to.
+    if message.chat.kind != "private" {
+        tracing::info!(chat = message.chat.id, kind = %message.chat.kind, "ignoring a non-private chat");
+        return Ok(());
+    }
     let from = message.from.as_ref().map(|user| user.id);
     let is_seller = from.is_some() && from == state.seller_telegram_id;
     tracing::info!(chat = message.chat.id, from = ?from, is_seller, "Telegram message");

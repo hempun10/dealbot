@@ -12,6 +12,8 @@ Buyers / seller (Telegram) ──► Sprite: dealbot (Rust, SQLite)
                                all through Sprites connectors: no secrets on the machine
 ```
 
+How it works, with data flow and sequence diagrams: [`docs/architecture.md`](docs/architecture.md).
+
 ## Quick start
 
 ```bash
@@ -31,7 +33,7 @@ Deploy: [`deploy/README.md`](deploy/README.md).
 | `crates/dealbot` | Domain rules: items, money amounts, decision policy, reply guard |
 | `crates/platform` | Configuration, SQLite, migrations |
 | `deploy/` | Sprite setup, deploy and smoke scripts |
-| `docs/` | Operations guide, `specs/` (PRD, technical design) |
+| `docs/` | [Architecture diagrams](docs/architecture.md), operations guide, `specs/` (PRD, technical design) |
 | `marketing/` | Hackathon submission, post drafts, demo script |
 | `.ai/`, `AGENTS.md` | Guides and rules for AI agents working on this repo |
 | `.changes/`, `CHANGELOG.md` | Change files and the changelog |

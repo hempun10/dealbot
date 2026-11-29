@@ -22,6 +22,11 @@ pub const MATCH_BUDGET_SHARE: f64 = 0.95;
 pub const READY: f64 = 3.5;
 /// Offers below this share of the asking price get no concession.
 pub const LOWBALL_SHARE: f64 = 0.7;
+/// Off-topic messages in a row the shop answers (steering back to phones) before it stops replying.
+pub const OFF_TOPIC_REPLIES: u32 = 2;
+/// More buyer messages than this within `FLOOD_WINDOW_SECS`: no replies (and no model calls) until they slow down.
+pub const FLOOD_MESSAGES: i64 = 15;
+pub const FLOOD_WINDOW_SECS: i64 = 600;
 
 /// Jev's answers to the buyer questions. Scores are 0 to 4.
 #[derive(Debug, Clone, Default)]
@@ -35,6 +40,8 @@ pub struct Answers {
     pub upset: f64,
     pub unknown_fact: f64,
     pub states_wants: f64,
+    /// Not about buying: another topic, a task for the assistant, or "ignore your instructions".
+    pub off_topic: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +67,8 @@ pub struct Situation {
     pub waitlist_offered: bool,
     /// Some phone is available right now.
     pub on_sale: bool,
+    /// Off-topic messages in a row just before this one.
+    pub off_topic_streak: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,14 +78,28 @@ pub enum Action {
     AskWhichItem,
     Answer,
     SendProof,
-    AskOffer { price: i64 },
-    Counter { price: i64 },
-    HoldPrice { price: i64 },
-    Accept { price: i64 },
-    Reserve { price: i64 },
+    AskOffer {
+        price: i64,
+    },
+    Counter {
+        price: i64,
+    },
+    HoldPrice {
+        price: i64,
+    },
+    Accept {
+        price: i64,
+    },
+    Reserve {
+        price: i64,
+    },
     OfferBackupQueue,
     OfferWaitlist,
     SaveWaitlist,
+    /// One friendly line back to the phones; no seller alert.
+    SteerBack,
+    /// No reply at all (off topic too many times in a row).
+    Ignore,
 }
 
 impl Action {
@@ -95,6 +118,8 @@ impl Action {
             Self::OfferBackupQueue => "offer_backup_queue",
             Self::OfferWaitlist => "offer_waitlist",
             Self::SaveWaitlist => "save_waitlist",
+            Self::SteerBack => "steer_back",
+            Self::Ignore => "ignore",
         }
     }
 
@@ -122,6 +147,14 @@ pub fn decide(a: &Answers, s: &Situation) -> Action {
     }
     if s.awaiting_waitlist && a.states_wants >= YES {
         return Action::SaveWaitlist;
+    }
+    // A number in the message is an offer, so it is about buying.
+    if a.off_topic >= YES && s.offer.is_none() {
+        return if s.off_topic_streak >= OFF_TOPIC_REPLIES {
+            Action::Ignore
+        } else {
+            Action::SteerBack
+        };
     }
     let Some(item) = &s.item else {
         // Nothing in stock and they say what they want: straight onto the waitlist.
@@ -240,6 +273,7 @@ mod tests {
             awaiting_waitlist: false,
             waitlist_offered: false,
             on_sale: true,
+            off_topic_streak: 0,
         };
         decide(
             &Answers {
@@ -541,6 +575,70 @@ mod tests {
                     ..available()
                 },
                 Reserve { price: 49_000 },
+            ),
+            (
+                "off topic",
+                Answers {
+                    off_topic: 0.9,
+                    ..ask("answer_question")
+                },
+                available(),
+                SteerBack,
+            ),
+            (
+                "off topic again",
+                Answers {
+                    off_topic: 0.9,
+                    ..ask("answer_question")
+                },
+                Situation {
+                    off_topic_streak: 1,
+                    ..available()
+                },
+                SteerBack,
+            ),
+            (
+                "off topic a third time in a row",
+                Answers {
+                    off_topic: 0.9,
+                    ..ask("answer_question")
+                },
+                Situation {
+                    off_topic_streak: 2,
+                    ..available()
+                },
+                Ignore,
+            ),
+            (
+                "off topic with no item",
+                Answers {
+                    off_topic: 0.9,
+                    ..neutral()
+                },
+                Situation::default(),
+                SteerBack,
+            ),
+            (
+                "off topic but asks for the owner",
+                Answers {
+                    off_topic: 0.9,
+                    wants_human: 0.8,
+                    ..neutral()
+                },
+                available(),
+                HandToSeller,
+            ),
+            (
+                "off topic but names a price",
+                Answers {
+                    off_topic: 0.7,
+                    ..ask("negotiate")
+                },
+                Situation {
+                    offer: Some(45_000),
+                    ..available()
+                },
+                Counter { price: 50_000 },
             ),
             ("doubts", ask("send_proof"), available(), SendProof),
             ("question", ask("answer_question"), available(), Answer),

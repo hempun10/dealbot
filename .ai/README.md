@@ -3,7 +3,8 @@
 Fast start for a new maintainer and their AI agent. Read in order before changing code:
 
 1. [`PROJECT_OVERVIEW.md`](./PROJECT_OVERVIEW.md): product, current state, P0 checklist.
-2. [`ARCHITECTURE.md`](./ARCHITECTURE.md): crates, request flow, persistence, security.
+2. [`ARCHITECTURE.md`](./ARCHITECTURE.md): crates, request flow, persistence, security. Diagrams:
+   [`docs/architecture.md`](../docs/architecture.md).
 3. [`DEVELOPMENT.md`](./DEVELOPMENT.md): setup, commands, checks, deploy.
 4. [`UI_CONVENTIONS.md`](./UI_CONVENTIONS.md): dashboard look and code style.
 5. [`lessons.md`](./lessons.md): mistakes and surprises already met.

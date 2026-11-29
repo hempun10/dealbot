@@ -2,6 +2,9 @@
 
 use crate::{command::item_code, money};
 
+/// Longest reply the shop sends (about three short sentences); longer means the writer went off script.
+pub const MAX_REPLY_CHARS: usize = 400;
+
 /// `allowed`: prices the reply may state (asking price, the price of the action, the last quote).
 /// Amounts the buyer wrote may be repeated, but the floor only if the buyer said it first.
 /// `required`: the price the action quotes; the reply must state it (so a counter-offer can't turn
@@ -14,6 +17,11 @@ pub fn check_reply(
     buyer_text: &str,
     codes: &[String],
 ) -> Result<(), String> {
+    if reply.chars().count() > MAX_REPLY_CHARS {
+        return Err(format!(
+            "it is too long: at most 3 short sentences, under {MAX_REPLY_CHARS} characters"
+        ));
+    }
     let devanagari = |text: &str| text.chars().any(|c| ('\u{0900}'..='\u{097F}').contains(&c));
     if devanagari(reply) && !devanagari(buyer_text) {
         return Err("it uses Devanagari letters but the buyer writes in Latin letters".into());
@@ -91,5 +99,12 @@ mod tests {
         };
         assert!(check("49k ma milcha dai").is_ok());
         assert!(check("Dai, 48k ma milcha 👍").is_err());
+    }
+
+    #[test]
+    fn long_replies_are_blocked() {
+        let check = |reply: &str| check_reply(reply, None, &[], None, "", &[]);
+        assert!(check(&"ramro phone ho ".repeat(26)).is_ok());
+        assert!(check(&"ramro phone ho ".repeat(27)).is_err());
     }
 }
